@@ -1,0 +1,16 @@
+{
+  "name": "MIDI Sketchpad",
+  "short_name": "Sketchpad",
+  "description": "Offline piano roll + simple synth + drum loop. Sketch ideas on your phone, export .mid.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0b0f15",
+  "theme_color": "#0b0f15",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
