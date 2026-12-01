@@ -75,18 +75,19 @@ const DEF_PATCH={
   metal:{on:0,lvl:.4,pitch:0,type:0,amt:.5,ratio:.5,drive:0},
   noise:{on:0,lvl:.25,type:0,tone:.6,reso:.2}
  },
- filt:{type:0,cut:18000,res:0,env:0,a:.002,d:.3,s:0},
+ filt:{type:0,cut:18000,res:0,env:0,envOn:1,a:.002,d:.3,s:0},
  lfo:{target:0,shape:0,rate:2,depth:0},
  amp:{a:.003,d:.3,s:.8,r:.15},
  glob:{mono:0,gl:.04,oct:0},
- fx:{dist:{on:0,type:4,drive:.4,mix:1},chorus:{on:0,rate:.8,depth:.5,mix:.4},delay:{on:0,div:1,fb:.35,mix:.3},reverb:{on:0,size:1,mix:.25}}
+ fx:{dist:{on:0,type:4,drive:.4,mix:1},chorus:{on:0,rate:.8,depth:.5,mix:.4},delay:{on:0,div:1,fb:.35,mix:.3},reverb:{on:0,size:1,mix:.25}},
+ mod:{lfo1:{shape:0,rate:2},lfo2:{shape:1,rate:4},lfo3:{shape:3,rate:1},env:{a:.01,d:.4},slots:[]}
 };
 const mkPatch=over=>mergeInto(deepClone(DEF_PATCH),over||{});
 const FACTORY=[
  // ---- bass ----
  ['Sub Weight','Bass',{eng:{wave:{on:0},sub:{on:1,lvl:.95,pitch:-12,shape:0}},filt:{cut:1500},amp:{a:.004,d:.2,s:1,r:.12},glob:{mono:1,gl:.03}}],
  ['808 Glide','Bass',{eng:{wave:{on:0},sub:{on:1,lvl:.95,pitch:-12,shape:0,grit:.3}},amp:{a:.003,d:1.6,s:.3,r:.4},glob:{mono:1,gl:.1}}],
- ['Dub Growl','Bass',{eng:{wave:{table:6,morph:.35,wm:4,wa:.45,swarm:.3},sub:{on:1,lvl:.55,pitch:-12}},filt:{cut:1100,res:7,env:.4,d:.25,s:.3},lfo:{target:0,shape:0,rate:2,depth:.55},amp:{a:.003,d:.3,s:.9,r:.12},glob:{mono:1,gl:.03,oct:-1},fx:{dist:{on:1,type:0,drive:.5,mix:.6}}}],
+ ['Dub Growl','Bass',{mod:{lfo1:{shape:1,rate:4},slots:[{src:'lfo1',dst:'morph',amt:.45}]},eng:{wave:{table:6,morph:.35,wm:4,wa:.45,swarm:.3},sub:{on:1,lvl:.55,pitch:-12}},filt:{cut:1100,res:7,env:.4,d:.25,s:.3},lfo:{target:0,shape:0,rate:2,depth:.55},amp:{a:.003,d:.3,s:.9,r:.12},glob:{mono:1,gl:.03,oct:-1},fx:{dist:{on:1,type:0,drive:.5,mix:.6}}}],
  ['Talking Wobble','Bass',{eng:{wave:{table:5,morph:.5,swarm:.15},sub:{on:1,lvl:.5,pitch:-12}},filt:{cut:900,res:9,env:.2,d:.3,s:.5},lfo:{target:0,shape:1,rate:4,depth:.75},amp:{s:.9,r:.1},glob:{mono:1,oct:-1}}],
  ['Reese Rumble','Bass',{eng:{wave:{table:10,morph:.3,swarm:.55},sub:{on:1,lvl:.6,pitch:-12}},filt:{cut:1800,res:2,env:.25,d:.5,s:.5},amp:{a:.01,s:.9,r:.2},glob:{mono:1,oct:-1},fx:{chorus:{on:1,rate:.5,depth:.5,mix:.35}}}],
  ['Neuro Bite','Bass',{eng:{wave:{table:8,morph:.4,wm:5,wa:.6,swarm:.2},metal:{on:1,lvl:.35,type:1,amt:.6,ratio:.4}},filt:{cut:2200,res:6,env:.5,d:.2,s:.2},lfo:{target:0,shape:1,rate:4,depth:.4},amp:{s:.85,r:.1},glob:{mono:1,oct:-1},fx:{dist:{on:1,type:2,drive:.55,mix:.7}}}],
@@ -94,7 +95,7 @@ const FACTORY=[
  // ---- leads ----
  ['Super Saw','Lead',{eng:{wave:{table:0,morph:.66,swarm:.8}},filt:{cut:9000,res:1},amp:{a:.01,d:.3,s:.8,r:.3},fx:{chorus:{on:1,rate:.6,depth:.45,mix:.3},reverb:{on:1,size:1,mix:.2}}}],
  ['Screech Sync','Lead',{eng:{wave:{table:0,morph:.66,wm:2,wa:.5,swarm:.3}},filt:{cut:7000,res:3,env:.2,d:.3},amp:{s:.8,r:.2},fx:{delay:{on:1,div:1,fb:.3,mix:.2}}}],
- ['Pluck Lead','Lead',{eng:{wave:{table:2,morph:.45,swarm:.35}},filt:{cut:2600,res:5,env:.7,d:.2,s:0},amp:{a:.001,d:.25,s:0,r:.2},fx:{delay:{on:1,div:2,fb:.3,mix:.25},reverb:{on:1,size:0,mix:.2}}}],
+ ['Pluck Lead','Lead',{mod:{env:{a:.003,d:.35},slots:[{src:'env',dst:'morph',amt:.4}]},eng:{wave:{table:2,morph:.45,swarm:.35}},filt:{cut:2600,res:5,env:.7,d:.2,s:0},amp:{a:.001,d:.25,s:0,r:.2},fx:{delay:{on:1,div:2,fb:.3,mix:.25},reverb:{on:1,size:0,mix:.2}}}],
  ['Square Lead','Lead',{eng:{wave:{table:11,morph:.15,swarm:.2}},filt:{cut:4500,res:2,env:.3,d:.3,s:.5},amp:{s:.7,r:.15}}],
  ['Vocal Chop','Lead',{eng:{wave:{table:5,morph:.4,swarm:.25}},filt:{cut:8000},amp:{a:.005,d:.4,s:.7,r:.2},fx:{reverb:{on:1,size:1,mix:.25}}}],
  // ---- keys / chords ----
@@ -111,7 +112,7 @@ function allPresets(){return FACTORY.map(f=>({name:f[0],cat:f[1],patch:f[2],user
 function presetPatch(name){const p=allPresets().find(x=>x.name===name)||allPresets()[0];return mkPatch(deepClone(p.patch));}
 
 // ====================== audio engine ======================
-const A={samples:new Map(),ctx:null,master:null,out:null,noise:null,buses:new Map(),voices:new Set(),waves:new Map(),oscs:0,lastOhat:null,mono:new Map(),rev:[null,null,null],lit:[]};
+const A={samples:new Map(),ctx:null,master:null,out:null,noise:null,buses:new Map(),voices:new Set(),waves:new Map(),oscs:0,lastOhat:null,mono:new Map(),rev:[null,null,null],lit:[],visV:[]};
 function silentWav(){const n=800,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer);const w=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i);};w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,8000,true);dv.setUint32(28,16000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
 function audioInit(){
   if(A.ctx){if(A.ctx.state!=='running')A.ctx.resume();return true;}
@@ -204,13 +205,15 @@ function startVoice(layer,pitch,t,vel){
   const base=pitch+12*G.oct,fq=s=>440*Math.pow(2,(base+s-69)/12),nodes=[];
   const out=c.createGain();out.gain.value=0;out.connect(busIn(layer));
   const mix=c.createGain();
-  const filt=c.createBiquadFilter();filt.type=FT[F.type]||'lowpass';filt.Q.value=F.res;
-  let trem=null;
-  if(Lf.depth>0&&Lf.target===1){trem=c.createGain();trem.gain.value=1-Lf.depth*.5;filt.connect(trem);trem.connect(out);}else filt.connect(out);
+  const MH={wave:[],eg:{},advSet:null,nf:null};let modStop=()=>{};
+  const filt=c.createBiquadFilter();filt.type=FT[F.type]||'lowpass';filt.Q.value=F.type>=2?Math.max(.7,F.res):F.res; // notch/band Q must stay >0 or Web Audio goes silent
+  const fenv=F.envOn===0?0:F.env;
+  const vm=c.createGain();vm.connect(out);let trem=null;
+  if(Lf.depth>0&&Lf.target===1){trem=c.createGain();trem.gain.value=1-Lf.depth*.5;filt.connect(trem);trem.connect(vm);}else filt.connect(vm);
   mix.connect(filt);
-  const cut=clamp(F.cut,30,19000),peakF=clamp(F.cut*Math.pow(2,F.env*5),30,19000),susF=clamp(F.cut*Math.pow(2,F.env*5*F.s),30,19000);
+  const cut=clamp(F.cut,30,19000),peakF=clamp(F.cut*Math.pow(2,fenv*5),30,19000),susF=clamp(F.cut*Math.pow(2,fenv*5*F.s),30,19000);
   filt.frequency.setValueAtTime(cut,t);
-  if(Math.abs(F.env)>.01){filt.frequency.exponentialRampToValueAtTime(peakF,t+Math.max(.002,F.a));filt.frequency.setTargetAtTime(susF,t+Math.max(.002,F.a),F.d/3+.005);}
+  if(Math.abs(fenv)>.01){filt.frequency.exponentialRampToValueAtTime(peakF,t+Math.max(.002,F.a));filt.frequency.setTargetAtTime(susF,t+Math.max(.002,F.a),F.d/3+.005);}
   let lfoG=null;
   if(Lf.depth>0){
     const lo=c.createOscillator();lo.type=['sine','triangle','square','sawtooth'][Lf.shape]||'sine';lo.frequency.value=(P.bpm/60)/LFO_DIVS[Lf.rate][1];
@@ -218,7 +221,7 @@ function startVoice(layer,pitch,t,vel){
     if(Lf.target===0){lfoG.gain.value=Lf.depth*4800;lfoG.connect(filt.detune);}
     else if(Lf.target===1){lfoG.gain.value=Lf.depth*.5;lfoG.connect(trem.gain);}
     else lfoG.gain.value=Lf.depth*100;
-    lo.connect(lfoG);lo.start(t);nodes.push(lo);
+    const sm=c.createBiquadFilter();sm.type='lowpass';sm.frequency.value=Lf.target===1?38:140;sm.Q.value=.5;lo.connect(sm);sm.connect(lfoG);lo.start(t);nodes.push(lo);
   }
   const prev=G.mono?A.mono.get(layer.id):null,glide=!!(prev&&G.gl>0&&t-prev.end<.1),ratio=glide?Math.pow(2,(prev.base-base)/12):1;
   const mkO=(type,wave,freq,det,gain,dst)=>{
@@ -231,7 +234,7 @@ function startVoice(layer,pitch,t,vel){
   const W=E.wave;
   if(W.on){const wv=getWave(W.table,W.morph,W.wm,W.wa),n=1+Math.round(W.swarm*8),sp=W.swarm*55,f=fq(W.pitch+W.fine/100);
     // fat unison: uneven detune spread, random start phase (via tiny delay) and stereo spread so chords don't comb-filter
-    const sw=c.createGain();sw.gain.value=1;sw.connect(mix);
+    const sw=c.createGain();sw.gain.value=1;sw.connect(mix);MH.eg.wave=sw;
     for(let i=0;i<n;i++){
       const u=n===1?0:(i/(n-1))*2-1,det=n===1?0:u*sp*(.85+.3*Math.random())+(Math.random()-.5)*3;
       const o=c.createOscillator();o.setPeriodicWave(wv);o.detune.value=det;o.frequency.setValueAtTime(glide?f*ratio:f,t);
@@ -242,19 +245,19 @@ function startVoice(layer,pitch,t,vel){
       if(n>1){const d=c.createDelay(.05);d.delayTime.value=Math.random()/f;o.connect(d);node=d;}
       node.connect(g);
       if(n>1&&c.createStereoPanner){const pn=c.createStereoPanner();pn.pan.value=clamp(u*.8*Math.min(1,W.swarm*2+.2)+(Math.random()-.5)*.1,-1,1);g.connect(pn);pn.connect(sw);}else g.connect(sw);
-      o.start(t);nodes.push(o);
+      o.start(t);nodes.push(o);MH.wave.push({o,det});
     }}
   // ---- SUB engine ----
   const S=E.sub;
-  if(S.on){let dst=mix;
-    if(S.grit>0){const sh=c.createWaveShaper();sh.curve=shaperCurve(1+S.grit*8);const pg=c.createGain();pg.gain.value=.9;sh.connect(pg);pg.connect(mix);dst=sh;}
+  if(S.on){const sOut=c.createGain();sOut.connect(mix);MH.eg.sub=sOut;let dst=sOut;
+    if(S.grit>0){const sh=c.createWaveShaper();sh.curve=shaperCurve(1+S.grit*8);const pg=c.createGain();pg.gain.value=.9;sh.connect(pg);pg.connect(sOut);dst=sh;}
     const ty=['sine','triangle','square','sawtooth'][S.shape]||'sine',f=fq(S.pitch);
     mkO(ty,null,f,0,S.lvl*.9,dst);
     if(S.thick>0){mkO(ty,null,f,-9,S.lvl*S.thick*.5,dst);mkO(ty,null,f,9,S.lvl*S.thick*.5,dst);}}
   // ---- METAL engine ----
   const M=E.metal;
-  if(M.on){let dst=mix;
-    if(M.drive>0){const sh=c.createWaveShaper();sh.curve=shaperCurve(1+M.drive*8);const pg=c.createGain();pg.gain.value=.8;sh.connect(pg);pg.connect(mix);dst=sh;}
+  if(M.on){const aOut=c.createGain();aOut.connect(mix);MH.eg.metal=aOut;let dst=aOut;
+    if(M.drive>0){const sh=c.createWaveShaper();sh.curve=shaperCurve(1+M.drive*8);const pg=c.createGain();pg.gain.value=.8;sh.connect(pg);pg.connect(aOut);dst=sh;}
     const f=fq(M.pitch);
     if(M.type===0){ // ring mod
       const car=mkO('triangle',null,f,0,0,null),rg=c.createGain();rg.gain.value=0;
@@ -263,41 +266,96 @@ function startVoice(layer,pitch,t,vel){
       const mo=c.createOscillator();mo.type='sine';mo.frequency.setValueAtTime(f*(1.2+M.ratio*3),t);mo.connect(rg.gain);mo.start(t);nodes.push(mo);
       const og2=c.createGain();og2.gain.value=M.amt*M.lvl*1.4;rg.disconnect();rg.connect(og2);og2.connect(dst);
       const dry=c.createGain();dry.gain.value=M.lvl*(1-M.amt)*.8;car.connect(dry);dry.connect(dst);
+      MH.advSet=(am,ra,n,T)=>{T(og2.gain,am*M.lvl*1.4);T(dry.gain,M.lvl*(1-am)*.8);T(mo.frequency,f*(1.2+ra*3));};
     }else if(M.type===1){ // FM
       const car=c.createOscillator();car.type='sine';car.frequency.setValueAtTime(f,t);const mo=c.createOscillator();mo.type='sine';const r=.5+M.ratio*5.5;mo.frequency.setValueAtTime(f*r,t);
       const mg=c.createGain();mg.gain.value=M.amt*f*r*2;mo.connect(mg);mg.connect(car.frequency);const cg=c.createGain();cg.gain.value=M.lvl*.9;car.connect(cg);cg.connect(dst);
       car.start(t);mo.start(t);nodes.push(car,mo);
+      MH.advSet=(am,ra,n,T)=>{const r2=.5+ra*5.5;T(mg.gain,am*f*r2*2);T(mo.frequency,f*r2);};
     }else if(M.type===2){ // phase distortion: saw phase -> warped (optionally resonant) cosine
       const car=c.createOscillator();car.type='sawtooth';car.frequency.setValueAtTime(glide?f*ratio:f,t);if(glide)car.frequency.exponentialRampToValueAtTime(f,t+Math.max(.005,G.gl));
       if(lfoG&&Lf.target===2)lfoG.connect(car.detune);
       const sh=c.createWaveShaper();sh.curve=pdCurve(M.amt,M.ratio);sh.oversample='4x';const cg=c.createGain();cg.gain.value=M.lvl*.85;
       car.connect(sh);sh.connect(cg);cg.connect(dst);car.start(t);nodes.push(car);
+      sh._k=M.amt.toFixed(2)+'|'+M.ratio.toFixed(2);MH.advSet=(am,ra)=>{const k=am.toFixed(2)+'|'+ra.toFixed(2);if(k!==sh._k){sh._k=k;sh.curve=pdCurve(am,ra);}};
+    }else if(M.type===4){ // wavefold: sine pushed through a folding curve
+      const car=c.createOscillator();car.type='sine';car.frequency.setValueAtTime(f,t);const pre=c.createGain();pre.gain.value=.12+M.amt*.88;
+      const sh=c.createWaveShaper();const cv=new Float32Array(2048);for(let i=0;i<2048;i++){const x=i/1023.5-1;cv[i]=Math.sin(x*7.85);}sh.curve=cv;sh.oversample='4x';
+      const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=500*Math.pow(36,M.ratio);const cg=c.createGain();cg.gain.value=M.lvl*.8;
+      car.connect(pre);pre.connect(sh);sh.connect(lp);lp.connect(cg);cg.connect(dst);car.start(t);nodes.push(car);
+      MH.advSet=(am,ra,n,T)=>{T(pre.gain,.12+am*.88);T(lp.frequency,500*Math.pow(36,ra));};
+    }else if(M.type===5){ // PWM: saw minus a delayed saw, width swept by an internal wobble
+      const car=c.createOscillator();car.type='sawtooth';car.frequency.setValueAtTime(f,t);const inv=c.createGain();inv.gain.value=-1;
+      const dl=c.createDelay(.2);const wd=.08+M.ratio*.84;dl.delayTime.value=wd/f;
+      const wo=c.createOscillator();wo.type='sine';wo.frequency.value=1.7;const wg=c.createGain();wg.gain.value=M.amt*.3/f;wo.connect(wg);wg.connect(dl.delayTime);
+      const hp=c.createBiquadFilter();hp.type='highpass';hp.frequency.value=25;const cg=c.createGain();cg.gain.value=M.lvl*.55;
+      car.connect(hp);car.connect(inv);inv.connect(dl);dl.connect(hp);hp.connect(cg);cg.connect(dst);car.start(t);wo.start(t);nodes.push(car,wo);
+      MH.advSet=(am,ra,n,T)=>{T(wg.gain,am*.3/f);T(dl.delayTime,(.08+ra*.84)/f);};
+    }else if(M.type===6){ // formant: harmonic series with a movable resonant peak
+      const fw=(am,ra)=>{const re=new Float32Array(64),im=new Float32Array(64),pk=1+ra*14;for(let n=1;n<64;n++){const bump=Math.exp(-Math.pow((n-pk)/1.6,2)/2);im[n]=(1/n)*(.2+am*12*bump);}return c.createPeriodicWave(re,im);};
+      const car=c.createOscillator();car.setPeriodicWave(fw(M.amt,M.ratio));car.frequency.setValueAtTime(f,t);const cg=c.createGain();cg.gain.value=M.lvl*.7;
+      car.connect(cg);cg.connect(dst);car.start(t);nodes.push(car);let fk=M.amt.toFixed(2)+'|'+M.ratio.toFixed(2);
+      MH.advSet=(am,ra)=>{const k=am.toFixed(2)+'|'+ra.toFixed(2);if(k!==fk){fk=k;car.setPeriodicWave(fw(am,ra));}};
     }else{ // clang cluster
       const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800+M.amt*9000;const cg=c.createGain();cg.gain.value=M.lvl*.28;lp.connect(cg);cg.connect(dst);
       [1,1.47,2.09,2.56,3.12,4.01].forEach(r=>{const o=c.createOscillator();o.type='square';o.frequency.setValueAtTime(f*(1+(r-1)*(.6+M.ratio*.8)),t);o.connect(lp);o.start(t);nodes.push(o);});
+      MH.advSet=(am,ra,n,T)=>{T(lp.frequency,800+am*9000);};
     }}
   // ---- NOISE engine ----
   const N=E.noise;
   if(N.on){const s=c.createBufferSource();s.buffer=A.noise;s.loop=true;s.start(t,Math.random()*1.5);nodes.push(s);
-    const ng=c.createGain();ng.gain.value=N.lvl*.7;
+    const ng=c.createGain();ng.gain.value=N.lvl*.7;MH.eg.noise=ng;
     if(N.type===3){s.connect(ng);} // unfiltered white noise
-    else{const nf=c.createBiquadFilter();nf.type=['lowpass','bandpass','highpass'][N.type]||'lowpass';nf.frequency.value=200*Math.pow(80,N.tone);nf.Q.value=.5+N.reso*10;s.connect(nf);nf.connect(ng);}
+    else{const nf=c.createBiquadFilter();nf.type=['lowpass','bandpass','highpass'][N.type]||'lowpass';nf.frequency.value=200*Math.pow(80,N.tone);nf.Q.value=.5+N.reso*10;s.connect(nf);nf.connect(ng);MH.nf=nf;}
     ng.connect(mix);}
   // ---- amp envelope ----
   const peak=Math.pow(vel/127,1.3)*.3,a=Math.max(.002,Am.a),d=Math.max(.01,Am.d),s=clamp(Am.s,0,1),tc=d/3,r=Math.max(.01,Am.r);
   out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(peak,t+a);out.gain.setTargetAtTime(peak*s,t+a,tc);
-  const v={end:t+9999,base,out,pitch};
+  const v={end:t+9999,base,out,pitch},vi={lid:layer.id,t0:t,rel:null};
+  A.visV.push(vi);if(A.visV.length>24)A.visV.splice(0,A.visV.length-24);
   const cost=nodes.length;A.oscs+=cost;A.voices.add(v);
-  nodes[0].onended=()=>{A.oscs-=cost;A.voices.delete(v);try{out.disconnect();filt.disconnect();mix.disconnect();}catch(e){}};
+  nodes[0].onended=()=>{modStop();A.oscs-=cost;A.voices.delete(v);try{out.disconnect();filt.disconnect();mix.disconnect();}catch(e){}};
   const stopAll=T=>{for(const o of nodes){try{o.stop(T);}catch(e){}}};
   v.release=te=>{
     te=Math.max(te,t+.01);const el=te-t;
     const lvl=el<a?peak*el/a:peak*(s+(1-s)*Math.exp(-(el-a)/tc));
     out.gain.cancelScheduledValues(te);out.gain.setValueAtTime(lvl,te);out.gain.setTargetAtTime(0,te,r/4+.005);
-    stopAll(te+r*1.6+.05);v.end=te;
+    stopAll(te+r*1.6+.05);v.end=te;vi.rel=te;
     if(G.mono){const m=A.mono.get(layer.id);if(m&&m.voice===v)m.end=te;}
   };
-  v.kill=te=>{out.gain.cancelScheduledValues(te);out.gain.setTargetAtTime(0,te,.008);stopAll(te+.08);v.end=Math.min(v.end,te);};
+  v.kill=te=>{if(vi.rel==null)vi.rel=te;out.gain.cancelScheduledValues(te);out.gain.setTargetAtTime(0,te,.008);stopAll(te+.08);v.end=Math.min(v.end,te);};
+  // ---- modulation matrix: polled every ~33 ms, sources computed from the audio clock ----
+  const Mo=p.mod,slots=((Mo&&Mo.slots)||[]).filter(sl=>sl&&sl.amt&&sl.dst&&sl.src);
+  if(slots.length){
+    const rnd=Math.random()*2-1,bb=P.bpm/60;
+    const shp=(sh,ph)=>{ph=((ph%1)+1)%1;return sh===0?Math.sin(ph*6.2832):sh===1?1-4*Math.abs(ph-.5):sh===2?(ph<.5?1:-1):1-2*ph;};
+    const srcV=(id,tt)=>{
+      if(id==='lfo1'||id==='lfo2'||id==='lfo3'){const L=Mo[id];return shp(L.shape,tt*bb/LFO_DIVS[L.rate][1]);}
+      if(id==='env'){const ea=Math.max(.002,Mo.env.a),ed=Math.max(.02,Mo.env.d);return tt<ea?tt/ea:Math.exp(-(tt-ea)/(ed/3));}
+      if(id==='vel')return vel/127;if(id==='key')return clamp((pitch-60)/36,-1,1);return rnd;};
+    let lastW='';
+    const tick=()=>{
+      const n=c.currentTime;if(n>v.end+Am.r*1.6+.15){modStop();return;}
+      const tt=Math.max(0,n-t),acc={};
+      for(const sl of slots)acc[sl.dst]=(acc[sl.dst]||0)+sl.amt*srcV(sl.src,tt);
+      const T=(prm,val)=>prm.setTargetAtTime(val,n,.025);
+      try{
+        if((acc.morph!==undefined||acc.warp!==undefined)&&MH.wave.length){const mq=clamp(W.morph+(acc.morph||0),0,1),wq=clamp(W.wa+(acc.warp||0),0,1),key=Math.round(mq*50)+'|'+Math.round(wq*20);
+          if(key!==lastW){lastW=key;const w2=getWave(W.table,mq,W.wm,wq);for(const w of MH.wave)w.o.setPeriodicWave(w2);}}
+        if(acc.wpitch!==undefined||acc.spread!==undefined){const cents=(acc.wpitch||0)*1200,sp2=Math.max(0,1+(acc.spread||0)*2);for(const w of MH.wave)T(w.o.detune,w.det*sp2+cents);}
+        if(acc.wlvl!==undefined&&MH.eg.wave)T(MH.eg.wave.gain,Math.max(0,1+acc.wlvl));
+        if(acc.slvl!==undefined&&MH.eg.sub)T(MH.eg.sub.gain,Math.max(0,1+acc.slvl));
+        if(acc.alvl!==undefined&&MH.eg.metal)T(MH.eg.metal.gain,Math.max(0,1+acc.alvl));
+        if(acc.nlvl!==undefined&&MH.eg.noise)T(MH.eg.noise.gain,N.lvl*.7*Math.max(0,1+acc.nlvl));
+        if(acc.ntone!==undefined&&MH.nf)T(MH.nf.frequency,200*Math.pow(80,clamp(N.tone+acc.ntone,0,1)));
+        if(acc.fcut!==undefined)T(filt.detune,acc.fcut*4800);
+        if(acc.fres!==undefined)T(filt.Q,clamp((F.type>=2?Math.max(.7,F.res):F.res)+acc.fres*20,F.type>=2?.7:0,40));
+        if(acc.vol!==undefined)T(vm.gain,Math.max(0,1+acc.vol));
+        if((acc.aamt!==undefined||acc.aratio!==undefined)&&MH.advSet)MH.advSet(clamp(M.amt+(acc.aamt||0),0,1),clamp(M.ratio+(acc.aratio||0),0,1),n,T);
+      }catch(e){}
+    };
+    const hh=setInterval(tick,33);modStop=()=>clearInterval(hh);tick();
+  }
   if(G.mono){if(prev&&prev.voice&&prev.voice.end>t)prev.voice.kill(t);A.mono.set(layer.id,{base,end:t+9999,voice:v});}
   return v;
 }
@@ -386,18 +444,30 @@ function dHat(t,v,dst,pm,dm,H,open){
   if(H.metal){[2,3,4.16,5.43,6.79,8.21].forEach(r=>{const o=osc('square',40*r*pm,t,dec+.05),og=A.ctx.createGain();og.gain.value=.18;o.connect(og);og.connect(hp);});}
   else{const src=nsrc(t,dec+.05);if(H.bp){const bp=F_('bandpass',11000,.7);src.connect(bp);bp.connect(hp);}else src.connect(hp);}
   if(open)A.lastOhat={g,end:t+dec};
-  else if(A.lastOhat&&A.lastOhat.end>t){const og=A.lastOhat.g;og.gain.cancelScheduledValues(t);og.gain.setTargetAtTime(0,t,.004);}
+  else if(P.hatChoke&&A.lastOhat&&A.lastOhat.end>t){const og=A.lastOhat.g;og.gain.cancelScheduledValues(t);og.gain.setTargetAtTime(0,t,.004);}
 }
-function hitDrum(l,id,cfg,vel,t){
+function shapeChain(dst,cfg,t){ // per-hit transient shaper + length/fade gate
+  const tr=cfg.tr||0,len=cfg.len||0;if(!tr&&!len)return dst;let head=dst;
+  if(len>0){const g=A.ctx.createGain();g.connect(head);head=g;const fs=Math.max(.003,len*clamp(cfg.fade==null?.5:cfg.fade,0,1));g.gain.setValueAtTime(1,t);g.gain.setValueAtTime(1,t+len-fs);g.gain.linearRampToValueAtTime(0,t+len);}
+  if(tr){const g=A.ctx.createGain();g.connect(head);head=g;g.gain.setValueAtTime(tr>0?1+tr*1.6:1+tr*.85,t);g.gain.setTargetAtTime(1,t+.003,tr>0?.012:.02+.02*-tr);}
+  return head;
+}
+function d808s(t,v,dst,pm,dm,K,dur){ // held 808: glide down, sustain for the gate, then release
+  const g=A.ctx.createGain(),end=Math.max(.0002,v*clamp(Math.exp(-dur/(K.dec*dm*2.2)),.12,.85));
+  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(Math.max(v,.0002),t+.002);g.gain.exponentialRampToValueAtTime(end,t+dur);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.12);g.connect(dst);
+  const pre=sat(K.drv,g),o=osc('sine',K.f0*pm,t,dur+.25);o.frequency.exponentialRampToValueAtTime(Math.max(18,K.f1*pm),t+K.pd);o.connect(pre);
+  if(K.click){const n=nsrc(t,.03),hp=F_('highpass',K.ck);n.connect(hp);hp.connect(G_(t,v*K.click*.5,.012,.0005,dst));}
+}
+function hitDrum(l,id,cfg,vel,t,dur){
   if(!A.ctx)return;
-  const dst=busIn(l),v=(vel/127)*cfg.vol,pm=Math.pow(2,cfg.pitch/12),dm=cfg.decay,ln=LANES.find(x=>x.id===id),vr=Math.min(cfg.var|0,ln.variants.length-1);
+  const dst=shapeChain(busIn(l),cfg,t),v=(vel/127)*cfg.vol,pm=Math.pow(2,cfg.pitch/12),dm=cfg.decay,ln=LANES.find(x=>x.id===id),vr=Math.min(cfg.var|0,ln.variants.length-1);
   switch(id){
   case 'kick':dKick(t,v,dst,pm,dm,KICKS[vr][1]);break;
   case 'snare':dSnare(t,v,dst,pm,dm,SNARES[vr][1]);break;
   case 'clap':dClap(t,v,dst,pm,dm,CLAPS[vr][1]);break;
   case 'chat':dHat(t,v,dst,pm,dm,CHATS[vr][1],false);break;
   case 'ohat':dHat(t,v,dst,pm,dm,OHATS[vr][1],true);break;
-  case '808':dKick(t,v,dst,pm,dm,EIGHTS[vr][1]);break;
+  case '808':if(dur&&dur>.3)d808s(t,v,dst,pm,dm,EIGHTS[vr][1],dur);else dKick(t,v,dst,pm,dm,EIGHTS[vr][1]);break;
   case 'cus1':case 'cus2':{
     const buf=A.samples&&A.samples.get(cfg.sample);if(!buf)break;
     const src=A.ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=pm;const g=A.ctx.createGain();g.gain.setValueAtTime(v,t);

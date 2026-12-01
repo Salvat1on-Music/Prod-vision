@@ -14,6 +14,8 @@ function mkSlider(label,min,max,val,onInput,o={}){
   const toVal=p=>{let v=log?min*Math.pow(max/min,p/1000):min+(max-min)*p/1000;if(step)v=Math.round(v/step)*step;return clamp(v,min,max);};
   inp.value=toPos(val);out.textContent=fmt(val);
   inp.addEventListener('input',()=>{const v=toVal(+inp.value);out.textContent=fmt(v);onInput(v);});
+  w.setVal=v=>{inp.value=toPos(v);out.textContent=fmt(v);};
+  if(o.mod&&UI.assign&&typeof modDot==='function')w.insertBefore(modDot(o.mod),w.firstChild);
   return w;
 }
 const SCALES={Chromatic:null,Major:[0,2,4,5,7,9,11],Minor:[0,2,3,5,7,8,10],Dorian:[0,2,3,5,7,9,10],Phrygian:[0,1,3,5,7,8,10],Lydian:[0,2,4,6,7,9,11],Mixolydian:[0,2,4,5,7,9,10],'Harm. Minor':[0,2,3,5,7,8,11],'Pent. Minor':[0,3,5,7,10],'Pent. Major':[0,2,4,7,9],Blues:[0,3,5,6,7,10]};
@@ -66,12 +68,14 @@ const GROOVES=[
 ];
 const PATTERNS={};for(const g of GROOVES)Object.assign(PATTERNS,g[1]);
 const VEL_CYCLE=[100,127,60];
-function emptyLaneCfg(id){const d={kick:1,snare:.9,clap:.8,chat:.55,ohat:.5,'808':1,rim:.7,tom:.8,perc:.7,cus1:.9,cus2:.9}[id];return {var:0,vol:d,pitch:0,decay:1,mute:false};}
+const lenAt=(pat,id,k)=>((pat.lens&&pat.lens[id])||[])[k]||1;
+function emptyLaneCfg(id){const d={kick:1,snare:.9,clap:.8,chat:.55,ohat:.5,'808':1,rim:.7,tom:.8,perc:.7,cus1:.9,cus2:.9}[id];return {var:0,vol:d,pitch:0,decay:1,mute:false,tr:0,len:0,fade:.5};}
 function newPatSynth(name,bars){return {id:uid(),name,bars:bars||4,notes:[]};}
-function newPatDrums(name){const pats={};for(const ln of LANES)pats[ln.id]=new Array(32).fill(0);return {id:uid(),name,steps:16,pats};}
+function newPatDrums(name){const pats={};for(const ln of LANES)pats[ln.id]=new Array(32).fill(0);return {id:uid(),name,steps:16,pats,lens:{'808':new Array(32).fill(1)}};}
 function applyPattern(pat,name){
   const pt=PATTERNS[name];let L=16;for(const id in pt)L=Math.max(L,pt[id].length);
   if(L>16)pat.steps=32;
+  if(pat.lens)for(const id in pat.lens)pat.lens[id].fill(1);
   for(const ln of LANES){const a=pat.pats[ln.id];a.fill(0);const s=pt[ln.id];if(!s)continue;for(let i=0;i<32;i++){const ch=s[i%s.length];a[i]=ch==='x'?100:ch==='X'?127:ch==='o'?60:0;}}
 }
 function newDrums(ci){
@@ -116,7 +120,7 @@ function normalize(o){
     else{l.lanes=l.lanes||{};for(const ln of LANES)l.lanes[ln.id]=Object.assign(emptyLaneCfg(ln.id),l.lanes[ln.id]||{});}
     for(const pt of l.patterns){
       if(l.type==='synth'){pt.notes=pt.notes||[];pt.bars=pt.bars||4;}
-      else{pt.steps=pt.steps||16;pt.pats=pt.pats||{};for(const ln of LANES){pt.pats[ln.id]=pt.pats[ln.id]||[];while(pt.pats[ln.id].length<32)pt.pats[ln.id].push(0);}}
+      else{pt.steps=pt.steps||16;pt.pats=pt.pats||{};pt.lens=pt.lens||{};if(!pt.lens['808'])pt.lens['808']=new Array(32).fill(1);while(pt.lens['808'].length<32)pt.lens['808'].push(1);for(const ln of LANES){pt.pats[ln.id]=pt.pats[ln.id]||[];while(pt.pats[ln.id].length<32)pt.pats[ln.id].push(0);}}
     }
     if(!l.patterns.length)l.patterns.push(l.type==='synth'?newPatSynth('Pattern 1',4):newPatDrums('Pattern 1'));
     if(!l.patterns.find(x=>x.id===l.active))l.active=l.patterns[0].id;
@@ -201,7 +205,7 @@ function emitPattern(tr,pat,start,len,limit,cb){
   }else{
     const sw=swingTicks();
     for(let off=0;start+off<end;off+=plen)for(const ln of LANES){const cfg=tr.lanes[ln.id];if(cfg.mute)continue;const arr=pat.pats[ln.id];
-      for(let k=0;k<pat.steps;k++){const v=arr[k];if(!v)continue;const t=start+off+k*24+(k%2?sw:0);if(t<end)cb(t,{id:ln.id,v,cfg});}}
+      for(let k=0;k<pat.steps;k++){const v=arr[k];if(!v)continue;const t=start+off+k*24+(k%2?sw:0);if(t<end)cb(t,{id:ln.id,v,cfg,len:lenAt(pat,ln.id,k)});}}
   }
 }
 function buildEvents(){
@@ -217,7 +221,7 @@ function buildEvents(){
 }
 function fire(e,t){
   if(e.tr.type==='synth'){const dur=Math.max(.02,e.d*spt()),v=startVoice(e.tr,e.p,t,e.v);if(v){v.release(t+dur);Lit.add(e.p,t,t+dur,e.tr.id);}}
-  else hitDrum(e.tr,e.id,e.cfg,e.v,t);
+  else hitDrum(e.tr,e.id,e.cfg,e.v,t,e.len>1?e.len*24*spt():0);
 }
 function schedTick(){
   if(!Seq.playing)return;
@@ -383,7 +387,7 @@ function drawRoll(){
     }
     const gb=groupBox();if(gb){cx.save();cx.setLineDash([6,4]);cx.strokeStyle='#fff';cx.lineWidth=1.5;cx.strokeRect(gb.x0,gb.y0,gb.x1-gb.x0,gb.y1-gb.y0);cx.restore();}
   }
-  if(R.box){const b=R.box,x=Math.min(b.x0,b.x1),y=Math.min(b.y0,b.y1),w=Math.abs(b.x1-b.x0),h=Math.abs(b.y1-b.y0);cx.fillStyle='rgba(79,227,197,.16)';cx.strokeStyle='#4fe3c5';cx.lineWidth=1.5;cx.fillRect(x,y,w,h);cx.strokeRect(x,y,w,h);}
+  if(R.box){const b=R.box,x=Math.min(b.x0,b.x1),y=Math.min(b.y0,b.y1),w=Math.abs(b.x1-b.x0),h=Math.abs(b.y1-b.y0);cx.fillStyle='rgba(224,64,122,.18)';cx.strokeStyle='#ff4d8d';cx.lineWidth=1.5;cx.fillRect(x,y,w,h);cx.strokeRect(x,y,w,h);}
   // ruler
   cx.fillStyle='#141a23';cx.fillRect(0,0,W,RULER);cx.font='11px system-ui';cx.textBaseline='middle';
   for(let t=Math.floor(V.x0/PPQ)*PPQ;t<=Math.min(t1,total);t+=PPQ){const x=t2x(t);if(x<KEYW)continue;cx.fillStyle=t%BAR===0?'#8794a8':'#2f3b4e';cx.fillRect(Math.round(x),t%BAR===0?2:12,1,RULER-(t%BAR===0?2:12));if(t%BAR===0){cx.fillStyle='#b8c3d4';cx.fillText(String(t/BAR+1),x+4,RULER/2);}}
