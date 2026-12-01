@@ -79,7 +79,7 @@ const DEF_PATCH={
  lfo:{target:0,shape:0,rate:2,depth:0},
  amp:{a:.003,d:.3,s:.8,r:.15},
  glob:{mono:0,gl:.04,oct:0},
- fx:{dist:{on:0,type:0,drive:.4,mix:1},chorus:{on:0,rate:.8,depth:.5,mix:.4},delay:{on:0,div:1,fb:.35,mix:.3},reverb:{on:0,size:1,mix:.25}}
+ fx:{dist:{on:0,type:4,drive:.4,mix:1},chorus:{on:0,rate:.8,depth:.5,mix:.4},delay:{on:0,div:1,fb:.35,mix:.3},reverb:{on:0,size:1,mix:.25}}
 };
 const mkPatch=over=>mergeInto(deepClone(DEF_PATCH),over||{});
 const FACTORY=[
@@ -111,7 +111,7 @@ function allPresets(){return FACTORY.map(f=>({name:f[0],cat:f[1],patch:f[2],user
 function presetPatch(name){const p=allPresets().find(x=>x.name===name)||allPresets()[0];return mkPatch(deepClone(p.patch));}
 
 // ====================== audio engine ======================
-const A={ctx:null,master:null,out:null,noise:null,buses:new Map(),voices:new Set(),waves:new Map(),oscs:0,lastOhat:null,mono:new Map(),rev:[null,null,null],lit:[]};
+const A={samples:new Map(),ctx:null,master:null,out:null,noise:null,buses:new Map(),voices:new Set(),waves:new Map(),oscs:0,lastOhat:null,mono:new Map(),rev:[null,null,null],lit:[]};
 function silentWav(){const n=800,b=new Uint8Array(44+n*2),dv=new DataView(b.buffer);const w=(o,s)=>{for(let i=0;i<s.length;i++)b[o+i]=s.charCodeAt(i);};w(0,'RIFF');dv.setUint32(4,36+n*2,true);w(8,'WAVEfmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);dv.setUint32(24,8000,true);dv.setUint32(28,16000,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,n*2,true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
 function audioInit(){
   if(A.ctx){if(A.ctx.state!=='running')A.ctx.resume();return true;}
@@ -128,6 +128,15 @@ function applyMix(){if(!A.ctx)return;const t=A.ctx.currentTime;A.master.gain.set
 // ---- distortion curves ----
 const shCache=new Map();
 function shaperCurve(k){let c=shCache.get(k);if(!c){c=new Float32Array(1024);const th=Math.tanh(k);for(let i=0;i<1024;i++){const x=i/511.5-1;c[i]=Math.tanh(k*x)/th;}shCache.set(k,c);}return c;}
+function pdCurve(amt,res){
+  const key='pd'+amt.toFixed(2)+'|'+res.toFixed(2);let c=shCache.get(key);if(c)return c;
+  c=new Float32Array(2048);const d=.5-amt*.46,k=1+res*7;
+  for(let i=0;i<2048;i++){const ph=i/2047; // 0..1 phase
+    const w=ph<d?ph*.5/d:.5+(ph-d)*.5/(1-d); // bend: sine -> saw-like as amt rises
+    const pure=Math.cos(2*Math.PI*w),reso=(1-ph)*Math.cos(2*Math.PI*k*w);
+    c[i]=(1-res)*pure+res*reso;}
+  shCache.set(key,c);return c;
+}
 function distCurve(type,drive){
   const key='d'+type+'|'+drive.toFixed(2);let c=shCache.get(key);if(c)return c;
   c=new Float32Array(2048);const k=1+drive*24;
@@ -135,7 +144,8 @@ function distCurve(type,drive){
     if(type===0)y=Math.tanh(k*x)/Math.tanh(k);
     else if(type===1)y=clamp(k*x,-1,1);
     else if(type===2)y=Math.sin(x*k*Math.PI/2*.8);
-    else{const L=Math.max(3,Math.round(40/k));y=Math.round(x*L)/L;}
+    else if(type===4){const ks=1+drive*7,bias=.18*drive,n=Math.max(Math.abs(Math.tanh(ks+bias)-Math.tanh(bias)),Math.abs(Math.tanh(-ks+bias)-Math.tanh(bias)));y=(Math.tanh(ks*x+bias)-Math.tanh(bias))/n;} // warm tape/tube-style saturation (asymmetric -> even harmonics)
+    else{const L=Math.max(10,Math.round(72/(1+drive*7)));y=Math.round(x*L)/L;}
     c[i]=y;}
   shCache.set(key,c);return c;
 }
@@ -257,6 +267,11 @@ function startVoice(layer,pitch,t,vel){
       const car=c.createOscillator();car.type='sine';car.frequency.setValueAtTime(f,t);const mo=c.createOscillator();mo.type='sine';const r=.5+M.ratio*5.5;mo.frequency.setValueAtTime(f*r,t);
       const mg=c.createGain();mg.gain.value=M.amt*f*r*2;mo.connect(mg);mg.connect(car.frequency);const cg=c.createGain();cg.gain.value=M.lvl*.9;car.connect(cg);cg.connect(dst);
       car.start(t);mo.start(t);nodes.push(car,mo);
+    }else if(M.type===2){ // phase distortion: saw phase -> warped (optionally resonant) cosine
+      const car=c.createOscillator();car.type='sawtooth';car.frequency.setValueAtTime(glide?f*ratio:f,t);if(glide)car.frequency.exponentialRampToValueAtTime(f,t+Math.max(.005,G.gl));
+      if(lfoG&&Lf.target===2)lfoG.connect(car.detune);
+      const sh=c.createWaveShaper();sh.curve=pdCurve(M.amt,M.ratio);sh.oversample='4x';const cg=c.createGain();cg.gain.value=M.lvl*.85;
+      car.connect(sh);sh.connect(cg);cg.connect(dst);car.start(t);nodes.push(car);
     }else{ // clang cluster
       const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=800+M.amt*9000;const cg=c.createGain();cg.gain.value=M.lvl*.28;lp.connect(cg);cg.connect(dst);
       [1,1.47,2.09,2.56,3.12,4.01].forEach(r=>{const o=c.createOscillator();o.type='square';o.frequency.setValueAtTime(f*(1+(r-1)*(.6+M.ratio*.8)),t);o.connect(lp);o.start(t);nodes.push(o);});
@@ -264,8 +279,10 @@ function startVoice(layer,pitch,t,vel){
   // ---- NOISE engine ----
   const N=E.noise;
   if(N.on){const s=c.createBufferSource();s.buffer=A.noise;s.loop=true;s.start(t,Math.random()*1.5);nodes.push(s);
-    const nf=c.createBiquadFilter();nf.type=['lowpass','bandpass','highpass'][N.type]||'lowpass';nf.frequency.value=200*Math.pow(80,N.tone);nf.Q.value=.5+N.reso*10;
-    const ng=c.createGain();ng.gain.value=N.lvl*.7;s.connect(nf);nf.connect(ng);ng.connect(mix);}
+    const ng=c.createGain();ng.gain.value=N.lvl*.7;
+    if(N.type===3){s.connect(ng);} // unfiltered white noise
+    else{const nf=c.createBiquadFilter();nf.type=['lowpass','bandpass','highpass'][N.type]||'lowpass';nf.frequency.value=200*Math.pow(80,N.tone);nf.Q.value=.5+N.reso*10;s.connect(nf);nf.connect(ng);}
+    ng.connect(mix);}
   // ---- amp envelope ----
   const peak=Math.pow(vel/127,1.3)*.3,a=Math.max(.002,Am.a),d=Math.max(.01,Am.d),s=clamp(Am.s,0,1),tc=d/3,r=Math.max(.01,Am.r);
   out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(peak,t+a);out.gain.setTargetAtTime(peak*s,t+a,tc);
@@ -299,9 +316,17 @@ const KICKS=[
  ['House',{f0:150,f1:52,pd:.04,dec:.32,click:.3,ck:2200,drv:1.2}],
  ['Hard',{f0:420,f1:54,pd:.1,dec:.65,click:.5,ck:4000,drv:12}]
 ];
+const EIGHTS=[
+ ['Clean',{f0:90,f1:46,pd:.05,dec:1.4,click:.05,ck:900,drv:1.2}],
+ ['Long Glide',{f0:170,f1:42,pd:.35,dec:1.9,click:.08,ck:900,drv:1.5}],
+ ['Distorted',{f0:110,f1:46,pd:.08,dec:1.5,click:.1,ck:1100,drv:8}],
+ ['Dub Sub',{f0:100,f1:38,pd:.12,dec:1.1,click:.2,ck:1500,drv:3}],
+ ['Short',{f0:100,f1:48,pd:.04,dec:.55,click:.15,ck:1400,drv:2}],
+ ['Hard Slide',{f0:240,f1:44,pd:.22,dec:1.2,click:.3,ck:2200,drv:11}]
+];
 const SNARES=[
  ['Dub Punch',{tone:185,tl:.9,td:.14,thump:1,nt:'highpass',nf:1100,nl:.9,nd:.2,drv:7}],
- ['Dub Heavy',{tone:150,tl:1,td:.24,thump:1,nt:'bandpass',nf:1700,nl:.95,nd:.32,drv:10}],
+ ['Dub Heavy',{tone:205,tl:.8,td:.17,nt:'highpass',nf:1300,nl:1,nd:.3,drv:8,clap:1}],
  ['Dub Crack',{tone:230,tl:.7,td:.08,nt:'highpass',nf:3600,nl:1,nd:.17,drv:5,click:1}],
  ['Trap Metal',{tone:330,tl:.5,td:.1,nt:'highpass',nf:5200,nl:.8,nd:.15,metal:.9,mb:340,md:.2,drv:3}],
  ['Trap Tight',{tone:260,tl:.8,td:.06,nt:'highpass',nf:2600,nl:.9,nd:.09,drv:3}],
@@ -320,9 +345,12 @@ const LANES=[
  {id:'clap',name:'Clap',gm:39,variants:CLAPS.map(k=>k[0])},
  {id:'chat',name:'Closed Hat',gm:42,variants:CHATS.map(k=>k[0])},
  {id:'ohat',name:'Open Hat',gm:46,variants:OHATS.map(k=>k[0])},
+ {id:'808',name:'808',gm:35,variants:EIGHTS.map(k=>k[0])},
  {id:'rim',name:'Rim',gm:37,variants:['Click','Wood','Stick','Rimshot']},
- {id:'tom',name:'Tom',gm:45,variants:['Low','Mid','High','808']},
- {id:'perc',name:'Perc',gm:56,variants:['Shaker','Cowbell','Conga','Clave','Crash','Ride']}
+ {id:'tom',name:'Tom',gm:45,variants:['Low','Mid','High','Floor']},
+ {id:'perc',name:'Perc',gm:56,variants:['Shaker','Cowbell','Conga','Clave','Crash','Ride']},
+ {id:'cus1',name:'Custom 1',gm:60,variants:[],custom:1},
+ {id:'cus2',name:'Custom 2',gm:61,variants:[],custom:1}
 ];
 const nsrc=(t,dur)=>{const s=A.ctx.createBufferSource();s.buffer=A.noise;s.loop=true;s.start(t,Math.random()*1.5);s.stop(t+dur);return s;};
 const osc=(type,f,t,dur)=>{const o=A.ctx.createOscillator();o.type=type;o.frequency.setValueAtTime(f,t);o.start(t);o.stop(t+dur);return o;};
@@ -369,13 +397,21 @@ function hitDrum(l,id,cfg,vel,t){
   case 'clap':dClap(t,v,dst,pm,dm,CLAPS[vr][1]);break;
   case 'chat':dHat(t,v,dst,pm,dm,CHATS[vr][1],false);break;
   case 'ohat':dHat(t,v,dst,pm,dm,OHATS[vr][1],true);break;
+  case '808':dKick(t,v,dst,pm,dm,EIGHTS[vr][1]);break;
+  case 'cus1':case 'cus2':{
+    const buf=A.samples&&A.samples.get(cfg.sample);if(!buf)break;
+    const src=A.ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=pm;const g=A.ctx.createGain();g.gain.setValueAtTime(v,t);
+    const full=buf.duration/pm,len=dm<1?Math.max(.03,full*dm):full;
+    if(dm<1){g.gain.setValueAtTime(v,t+len*.6);g.gain.linearRampToValueAtTime(0,t+len);}
+    src.connect(g);g.connect(dst);src.start(t);src.stop(t+len+.02);
+    const vo={kill:T=>{try{src.stop(T);}catch(e){}}};A.voices.add(vo);src.onended=()=>A.voices.delete(vo);break;}
   case 'rim':{
     if(vr===1){const o=osc('sine',820*pm,t,.12);o.frequency.exponentialRampToValueAtTime(520*pm,t+.05);o.connect(G_(t,v*.8,.06*dm,.001,dst));}
     else if(vr===3){const o=osc('square',1250*pm,t,.08),bp=F_('bandpass',1500*pm,2);o.connect(bp);bp.connect(G_(t,v*.7,.05*dm,.001,dst));const o2=osc('sine',300*pm,t,.1);o2.connect(G_(t,v*.6,.07*dm,.001,dst));}
     else{const o=osc('square',(vr===0?1700:2100)*pm,t,.05),bp=F_('bandpass',1700*pm,2);o.connect(bp);bp.connect(G_(t,v*.5,.02*dm,.001,dst));}
     const n=nsrc(t,.03),hp=F_('highpass',3000);n.connect(hp);hp.connect(G_(t,v*.4,.012,.0005,dst));break;}
   case 'tom':{
-    const f0=[110,160,230,75][vr]*pm,dec=[.35,.28,.22,1][vr]*dm,o=osc('sine',f0*1.5,t,dec+.1);o.frequency.exponentialRampToValueAtTime(f0,t+(vr===3?.14:.1));o.connect(G_(t,v*.95,dec,.001,dst));
+    const f0=[110,160,230,75][vr]*pm,dec=[.35,.28,.22,.5][vr]*dm,o=osc('sine',f0*1.5,t,dec+.1);o.frequency.exponentialRampToValueAtTime(f0,t+.1);o.connect(G_(t,v*.95,dec,.001,dst));
     const n=nsrc(t,.02),hp=F_('highpass',1500);n.connect(hp);hp.connect(G_(t,v*.25,.01,.0005,dst));break;}
   case 'perc':{
     if(vr===0){const n=nsrc(t,.2),bp=F_('bandpass',6000*pm,1);n.connect(bp);bp.connect(G_(t,v*.6,.07*dm,.012,dst));}

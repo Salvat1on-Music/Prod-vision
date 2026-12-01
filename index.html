@@ -119,6 +119,16 @@ label.ck{display:flex;gap:8px;align-items:center;margin:6px 0}
 label.ck input{width:20px;height:20px;accent-color:var(--ac)}
 /* ---- synth page ---- */
 #tab-sound{--c:#4fe3c5}
+#tab-sound{--c:#ff3b57}
+#tab-sound .sbar{border-bottom:2px solid #ff3b57;box-shadow:0 2px 14px rgba(255,59,87,.25)}
+#tab-sound .stabs button.act,#tab-sound .etabs button.act,#tab-sound .mm .col button.on{color:#fff}
+#tab-sound .b.on{background:var(--c);border-color:var(--c);color:#fff}
+.viz{position:relative;background:#0d1118;border:1px solid #4a1824;border-radius:10px;margin:8px 0;overflow:hidden;touch-action:none}
+.viz canvas{touch-action:none}
+.sbody .card{background:linear-gradient(180deg,#19212c,#141a23)}
+.dc.drop{outline:2px dashed #fff}
+.dl .plus{background:var(--c);color:#06100e;border:0;font-weight:700}
+.dl small{display:block;font-size:9px;color:var(--dim);line-height:1}
 .sbar{display:flex;gap:6px;align-items:center;padding:6px 8px;background:var(--p1);border-bottom:1px solid var(--ln);flex:none;overflow-x:auto}
 .pname{flex:1;min-width:150px;display:flex;align-items:center;background:var(--p2);border:1px solid var(--ln);border-radius:8px;height:34px;padding:0 2px}
 .pname span{flex:1;text-align:center;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;line-height:32px}
@@ -133,26 +143,28 @@ label.ck input{width:20px;height:20px;accent-color:var(--ac)}
 .kbrow{display:flex;gap:6px;align-items:center;margin-bottom:6px;overflow-x:auto}
 .kbrow .lab{color:var(--dim);font-size:12px;min-width:64px;text-align:center}
 #kbd{position:relative;height:84px;touch-action:none}
-#kbd .k{position:absolute;top:0;height:100%;background:#e8edf5;border:1px solid #2a3445;border-radius:0 0 6px 6px;touch-action:none}
-#kbd .k.blk{background:#10151d;height:60%;z-index:2;border-color:#000}
-#kbd .k.dn{background:var(--c)}
-#kbd .k.rl:not(.dn){background:linear-gradient(#e8edf5,var(--kc))}
-.ep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr) minmax(0,1fr);grid-template-rows:auto auto;gap:4px 6px;align-items:center}
+#kbd .k{position:absolute;top:0;height:100%;background:#1c2028;border:1px solid #ff3b57;border-radius:0 0 6px 6px;touch-action:none;box-shadow:0 0 5px rgba(255,59,87,.6),inset 0 2px 0 rgba(255,255,255,.28)}
+#kbd .k.blk{background:#06070a;height:60%;z-index:2;box-shadow:0 0 6px rgba(255,59,87,.7),inset 0 2px 0 rgba(255,255,255,.22)}
+#kbd .k span{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:12px;font-weight:700;color:#c3ccda;pointer-events:none}
+#kbd .k.dn span{color:#fff}
+#kbd .k.dn{background:#ff3b57;box-shadow:0 0 16px #ff3b57,inset 0 2px 0 rgba(255,255,255,.35)}
+.ep{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1.3fr);grid-template-rows:auto auto;gap:4px 6px;align-items:center}
 .cn{display:flex;gap:6px;align-items:center;min-width:0}
 .cn.r{flex-direction:row-reverse;text-align:right}
-.cn .tx{min-width:0;flex:1}
-.cn .lb{font-size:12px;letter-spacing:1.5px;font-weight:700}
+.cn .tx{min-width:0;flex:1;width:100%}
+.cn .lb{font-size:12px;letter-spacing:1.5px;font-weight:700;margin-bottom:3px}
 .cn .vl{font-size:12px;color:var(--c);margin:2px 0;white-space:nowrap}
-.cn .sl2{display:flex;align-items:center;gap:0;font-size:11px;color:var(--c);justify-content:inherit;white-space:nowrap}
+.cn .sl2{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--c);justify-content:inherit;white-space:nowrap}
 .cn.r .sl2{justify-content:flex-end}
-.cn .sl2 button{background:none;border:0;color:var(--dim);padding:2px 5px;font-size:15px}
-.cn .sl2 span{overflow:hidden;text-overflow:ellipsis;min-width:36px;text-align:center}
+.cn .sl2 button{background:var(--p3);border:1px solid var(--ln);border-radius:8px;color:#fff;width:32px;height:36px;flex:none;padding:0;font-size:22px;line-height:1}
+.cn .sl2 span{overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0;text-align:center;font-size:clamp(12px,3.4vw,15px);font-weight:700;color:#fff;padding:0 4px;white-space:nowrap}
+.cn .sl2 select.ddsel{flex:1;min-width:0;height:36px;background:var(--p3);border:1px solid var(--ln);border-radius:8px;color:#fff;font-size:clamp(12px,3.4vw,15px);font-weight:700;padding:0 2px;text-align:center;text-align-last:center}
 .cn.off{opacity:.25;pointer-events:none}
 .seg{display:flex;flex-direction:column-reverse;gap:3px;width:30px;padding:2px;touch-action:none;flex:none;cursor:pointer}
 .seg i{display:block;height:7px;border-radius:2px;background:#1a212c;border:1px solid #232c3a}
 .seg i.lit{background:var(--c);border-color:var(--c);box-shadow:0 0 6px var(--c)}
 .seg.sm{width:14px;gap:2px}.seg.sm i{height:6px}
-.hexw{position:relative;aspect-ratio:1/.9;min-width:0;grid-column:2;grid-row:1/3}
+.hexw{position:relative;height:clamp(110px,26vh,170px);min-width:0;grid-column:2;grid-row:1/3}
 .hexw canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:auto}
 .editb{position:absolute;left:50%;bottom:3%;transform:translateX(-50%);min-width:70px;height:28px;font-size:11px;letter-spacing:1.5px;font-weight:700}
 .eb{display:flex;gap:8px;align-items:center;margin-top:8px}
@@ -161,10 +173,13 @@ label.ck input{width:20px;height:20px;accent-color:var(--ac)}
 .mm .col button{width:22px;height:22px;border-radius:6px;border:1px solid var(--ln);background:var(--p2);font-size:10px;font-weight:700;padding:0;color:var(--dim)}
 .mm .col button.on{background:var(--c);color:#06100e;border-color:var(--c)}
 .etabs{flex:1;display:flex;border:1px solid var(--ln);border-radius:8px;overflow:hidden;min-width:0}
-.etabs button{flex:1;border:0;background:var(--p2);height:40px;font-size:11px;letter-spacing:1px;font-weight:700;color:var(--dim);padding:0 2px}
+.etabs button{flex:1;border:0;background:var(--p2);height:40px;font-size:10.5px;letter-spacing:.3px;font-weight:700;color:var(--dim);padding:0 2px}
 .etabs button+button{border-left:1px solid var(--ln)}
 .etabs button.act{background:var(--c);color:#06100e}
 .fb{height:40px;min-width:64px;font-size:11px;letter-spacing:1px;font-weight:700}
+.octrow{display:flex;gap:6px;align-items:center;margin-top:8px}
+.octl{font-size:11px;letter-spacing:1.2px;font-weight:700;color:var(--dim);width:56px;flex:none}
+.octrow .b{flex:1;height:40px;font-size:15px;font-weight:700;padding:0}
 .backb{margin-bottom:6px}
 /* modal & toast */
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
@@ -210,7 +225,7 @@ label.ck input{width:20px;height:20px;accent-color:var(--ac)}
     <select id="selRoot" title="Key"></select><select id="selScale" title="Scale"></select>
     <button class="b" id="tLock" title="Snap new notes to the scale">Lock</button>
     <span class="sep"></span>
-    <button class="b" id="tAll">All</button><button class="b" id="tDup">Copy</button><button class="b" id="tDel">Delete</button><button class="b" id="tQuant">Quantize</button>
+    <button class="b" id="tAll">All</button><button class="b" id="tDup">Duplicate</button><button class="b" id="tDel">Delete notes</button><button class="b" id="tQuant">Quantize</button>
     <button class="b" id="tM1">&minus;1</button><button class="b" id="tP1">+1</button><button class="b" id="tM12">&minus;8va</button><button class="b" id="tP12">+8va</button>
    </div>
    <div id="rollwrap"><canvas id="roll"></canvas></div>
