@@ -13,7 +13,7 @@ function confirmModal(title,msg,cb,label){
   const ok=el('button','b warn',label||'Delete'),no=el('button','b','Cancel');
   ok.onclick=()=>{closeModal();cb();};no.onclick=closeModal;r.append(ok,no);w.append(r);modal(title,w);
 }
-function segBar(get,set,small){
+function segBar(get,set,small,mod){
   const d=el('div','seg'+(small?' sm':'')),N=10;for(let i=0;i<N;i++)d.append(el('i'));
   const upd=()=>{const v=get();[...d.children].forEach((c,i)=>c.classList.toggle('lit',i<Math.round(v*N)));};
   const fromEv=e=>{const r=d.getBoundingClientRect();return clamp(1-(e.clientY-r.top)/r.height,0,1);};
@@ -21,12 +21,12 @@ function segBar(get,set,small){
   d.addEventListener('pointerdown',e=>{d.setPointerCapture(e.pointerId);dr=true;set(fromEv(e));upd();});
   d.addEventListener('pointermove',e=>{if(dr){set(fromEv(e));upd();}});
   const end=()=>{dr=false;};d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end);
-  d.update=upd;upd();return d;
+  d.update=upd;upd();if(mod&&typeof modBind==='function')modBind(d,mod,get,true);return d;
 }
 function cornerSeg(label,get,set,right,fmt,mod){
   const d=el('div','cn'+(right?' r':'')),tx=el('div','tx'),lbl=el('div','lb',label);if(mod&&UI.assign)lbl.append(modDot(mod));tx.append(lbl);
   const vl=el('div','vl');const f=fmt||(v=>Math.round(v*100)+'%');vl.textContent=f(get());tx.append(vl);
-  const sg=segBar(get,v=>{set(v);vl.textContent=f(v);});d.append(sg,tx);return d;
+  const sg=segBar(get,v=>{set(v);vl.textContent=f(v);},false,mod);d.append(sg,tx);return d;
 }
 function cornerStep(label,list,get,set,right,after,dd){
   const d=el('div','cn'+(right?' r':'')),tx=el('div','tx'),sl=el('div','sl2');
@@ -421,7 +421,7 @@ function enginePage(l,body){
     const b=el('button',kk===k?'act':'',ENG_NAMES[i]);b.onclick=()=>{UI.eng=kk;fillSBody(l,$('#sbody'));};et.append(b);
     const col=el('div','col'),on=el('button',E[kk].on?'on':'',ENG_NAMES[i][0]);
     on.onclick=()=>{E[kk].on=E[kk].on?0:1;on.classList.toggle('on',!!E[kk].on);dirty();};
-    col.append(on,segBar(()=>E[kk].lvl,v=>{E[kk].lvl=v;dirty();},true));if(UI.assign)col.append(modDot(['wlvl','slvl','alvl','nlvl'][i]));mm.append(col);
+    col.append(on,segBar(()=>E[kk].lvl,v=>{E[kk].lvl=v;dirty();},true,['wlvl','slvl','alvl','nlvl'][i]));if(UI.assign)col.append(modDot(['wlvl','slvl','alvl','nlvl'][i]));mm.append(col);
   });
   eb2.append(et,mm);body.append(eb2);
   if(k==='wave'||k==='metal'){
@@ -486,49 +486,65 @@ function modMenu(dst){
   const done=el('button','b on','Done');done.style.marginTop='12px';done.onclick=()=>{closeModal();refresh();};w.append(done);
   modal('Modulate · '+MOD_TARGETS[dst],w);
 }
+// ---- live modulation bars (purple range inside each assigned control) ----
+const MODREG=[],MODSCALE={fcut:.4334,wpitch:12/72};
+function modBind(host,dst,pos0,vertical){const ghost=el('i','mghost'),bar=el('i','mbar');if(vertical){ghost.classList.add('v');bar.classList.add('v');}host.append(ghost,bar);MODREG.push({host,dst,pos0,vertical,ghost,bar});}
+function liveAcc(l,dst){const n=Lit.now();for(let i=A.visV.length-1;i>=0;i--){const v=A.visV[i];if(v.lid===l.id&&v.mod&&n>=v.t0-.02&&(v.rel==null||n<v.rel+Math.max(.3,l.patch.amp.r*1.6)+.05))return v.mod[dst]||0;}return null;}
+function setRange(e,vert,a,b){const w=Math.max(b-a,.015);e.style.display='block';if(vert){e.style.bottom=(a*100)+'%';e.style.height=(w*100)+'%';}else{e.style.left='calc(8px + (100% - 16px) * '+a+')';e.style.width='calc((100% - 16px) * '+w+')';}}
+function modLoop(){
+  requestAnimationFrame(modLoop);
+  const l=typeof curLayer==='function'?curLayer():null;if(!l||!l.patch||!l.patch.mod||!MODREG.length)return;
+  for(let i=MODREG.length-1;i>=0;i--){const r=MODREG[i];if(!r.host.isConnected){MODREG.splice(i,1);continue;}
+    const sl=l.patch.mod.slots.filter(s=>s.dst===r.dst);
+    if(!sl.length){r.ghost.style.display=r.bar.style.display='none';continue;}
+    const sc=MODSCALE[r.dst]||1,p0=clamp(r.pos0(),0,1),ab=sl.reduce((a,s)=>a+Math.abs(s.amt),0)*sc;
+    setRange(r.ghost,r.vertical,clamp(p0-ab,0,1),clamp(p0+ab,0,1));
+    const la=liveAcc(l,r.dst);
+    if(la==null)r.bar.style.display='none';else{const p1=clamp(p0+la*sc,0,1);setRange(r.bar,r.vertical,Math.min(p0,p1),Math.max(p0,p1));}}
+}
+requestAnimationFrame(modLoop);
+
 function modsPage(l,body){
   const M=l.patch.mod,rps=[],lives=[];
   const shp=(sh,ph)=>{ph=((ph%1)+1)%1;return sh===0?Math.sin(ph*6.2832):sh===1?1-4*Math.abs(ph-.5):sh===2?(ph<.5?1:-1):1-2*ph;};
   const now_=()=>Lit.now(),act=()=>{const n=now_();return A.visV.filter(v=>v.lid===l.id&&n>=v.t0-.02&&(v.rel==null||n<v.rel+Math.max(.3,l.patch.amp.r*1.6)+.05)).slice(-4);};
-  const hint=el('div',null,'<span style="color:var(--dim);font-size:12px;line-height:1.5">Tap <b>◎ Assign</b> at the top, then tap the circle next to any control to attach a source to it. Everything you attach is listed at the bottom.</span>');hint.style.margin='4px 0 8px';body.append(hint);
+  const grid=el('div','mgrid'),left=el('div','mcol'),right=el('div','mcol');grid.append(left,right);body.append(grid);
   ['lfo1','lfo2','lfo3'].forEach((id,i)=>{
-    const L=M[id],{c}=sliderCard('LFO '+(i+1),body);
-    c.append(stepBtns(['Sine','Tri','Square','Saw'],()=>L.shape,v=>{L.shape=v;dirty();rps.forEach(f=>f());}));
-    const v=viz(86,(x,W,H)=>{const cyc=4/LFO_DIVS[L.rate][1],mid=H/2,amp=H/2-12;gridBG(x,W,H,[.25,.5,.75],[.5]);
-        const pts=[];for(let k=0;k<=400;k++){const t=k/400;pts.push([t*W,mid-shp(L.shape,t*cyc)*amp]);}glowLine(x,pts);
-        x.fillStyle='rgba(255,255,255,.55)';x.font='11px system-ui';x.fillText(LFO_DIVS[L.rate][0],8,14);},
-      (fx)=>{L.rate=clamp(Math.round(fx*(LFO_DIVS.length-1)),0,LFO_DIVS.length-1);dirty();rps.forEach(f=>f());sw.setVal(L.rate);},
-      (x,W,H)=>{const cyc=4/LFO_DIVS[L.rate][1],mid=H/2,amp=H/2-12;for(const vv of act()){const fr=((now_()-vv.t0)*(P.bpm/60)/4)%1;const px=fr*W,py=mid-shp(L.shape,fr*cyc)*amp;
-        x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,5);}});
-    rps.push(v.paint);lives.push(v);c.append(v);
-    const sw=mkSlider('Rate',0,LFO_DIVS.length-1,L.rate,r=>{L.rate=r;dirty();v.paint();},{step:1,fmt:r=>LFO_DIVS[r][0]});c.append(sw);
+    const L=M[id],card=el('div','card mc'),hd=el('div','mh');
+    const ss=el('select');['Sine','Tri','Square','Saw'].forEach((n,k)=>ss.add(new Option(n,k)));ss.value=L.shape;
+    const rs=el('select');LFO_DIVS.forEach((d,k)=>rs.add(new Option(d[0],k)));rs.value=L.rate;
+    hd.append(el('b',null,'LFO '+(i+1)),ss,rs);
+    const v=viz(50,(x,W,H)=>{const cyc=4/LFO_DIVS[L.rate][1],mid=H/2,amp=H/2-7,pts=[];gridBG(x,W,H,[.25,.5,.75],[.5]);
+        for(let k=0;k<=200;k++){const t=k/200;pts.push([t*W,mid-shp(L.shape,t*cyc)*amp]);}glowLine(x,pts);},
+      fx=>{L.rate=clamp(Math.round(fx*(LFO_DIVS.length-1)),0,LFO_DIVS.length-1);rs.value=L.rate;dirty();v.paint();},
+      (x,W,H)=>{const cyc=4/LFO_DIVS[L.rate][1],mid=H/2,amp=H/2-7;for(const vv of act()){const fr=((now_()-vv.t0)*(P.bpm/60)/4)%1;const px=fr*W,py=mid-shp(L.shape,fr*cyc)*amp;
+        x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,4);}});
+    ss.onchange=()=>{L.shape=+ss.value;dirty();v.paint();};rs.onchange=()=>{L.rate=+rs.value;dirty();v.paint();};
+    lives.push(v);rps.push(v.paint);card.append(hd,v);left.append(card);
   });
-  const {c:ec}=sliderCard('Mod envelope',body),E=M.env;
-  const ev=viz(86,(x,W,H)=>{const a=clamp(E.a,.002,4),d=clamp(E.d,.02,4),T=Math.max(.4,(a+d*2)*1.15),pts=[];
-      for(let k=0;k<=240;k++){const t=k/240*T;const g=t<a?t/a:Math.exp(-(t-a)/(d/3));pts.push([8+t/T*(W-16),H-8-g*(H-22)]);}glowLine(x,pts,H-8);
-      x.fillStyle='rgba(255,255,255,.55)';x.font='11px system-ui';x.fillText('attack '+Math.round(a*1000)+' ms · decay '+Math.round(d*1000)+' ms',8,14);},
-    (fx,fy,ph)=>{if(fx<.35){E.a=clamp(.002*Math.pow(2000,fx/.35),.002,4);}else E.d=clamp(.02*Math.pow(200,(fx-.35)/.65),.02,4);dirty();ev.paint();sa.setVal(E.a);sd.setVal(E.d);});
-  ec.append(ev);rps.push(ev.paint);
-  const sa=mkSlider('Attack',.002,4,E.a,v=>{E.a=v;dirty();ev.paint();},{log:true,fmt:v=>Math.round(v*1000)+' ms'}),sd=mkSlider('Decay',.02,4,E.d,v=>{E.d=v;dirty();ev.paint();},{log:true,fmt:v=>Math.round(v*1000)+' ms'});ec.append(sa,sd);
-  // ---- list of every modulation, grouped by source ----
-  const {c:lc,h}=sliderCard('All modulation',body);
-  const addb=el('button','b on','＋ New');h.append(el('span','grow'),addb);
+  const E=M.env,ec=el('div','card mc'),eh=el('div','mh');eh.append(el('b',null,'Mod envelope'));
+  const ev=viz(50,(x,W,H)=>{const a=clamp(E.a,.002,4),d=clamp(E.d,.02,4),T=Math.max(.4,(a+d*2)*1.15),pts=[];
+      for(let k=0;k<=160;k++){const t=k/160*T;const g=t<a?t/a:Math.exp(-(t-a)/(d/3));pts.push([6+t/T*(W-12),H-6-g*(H-14)]);}glowLine(x,pts,H-6);
+      x.fillStyle='rgba(255,255,255,.55)';x.font='10px system-ui';x.fillText('A '+Math.round(a*1000)+'ms · D '+Math.round(d*1000)+'ms',6,11);},
+    fx=>{if(fx<.35)E.a=clamp(.002*Math.pow(2000,fx/.35),.002,4);else E.d=clamp(.02*Math.pow(200,(fx-.35)/.65),.02,4);dirty();ev.paint();});
+  ec.append(eh,ev);left.append(ec);rps.push(ev.paint);
+  // ---- right: every modulation ----
+  const lc=el('div','card mc'),lh=el('div','mh');lh.append(el('b',null,'Modulations'));
+  const addb=el('button','b on','＋');addb.style.cssText='min-width:30px;height:28px;padding:0 8px;margin-left:auto';lh.append(addb);lc.append(lh);right.append(lc);
   addb.onclick=()=>{
     const w=el('div'),ss=el('select'),ts=el('select');ss.style.width=ts.style.width='100%';ts.style.marginTop='8px';
     MOD_SRC.forEach(([id,n])=>ss.add(new Option(n,id)));Object.keys(MOD_TARGETS).forEach(k=>ts.add(new Option(MOD_TARGETS[k],k)));
     const ok=el('button','b on','Add');ok.style.marginTop='12px';ok.onclick=()=>{if(M.slots.some(s=>s.src===ss.value&&s.dst===ts.value)){closeModal();return toast('Already assigned');}
       if(M.slots.length>=12){closeModal();return toast('12 modulations max');}pushHist();M.slots.push({src:ss.value,dst:ts.value,amt:.5});dirty();closeModal();fillSBody(l,$('#sbody'));};
     w.append(el('div','cat','Source'),ss,el('div','cat','Target'),ts,ok);modal('New modulation',w);};
-  let any=false;
-  for(const [id,name] of MOD_SRC){
-    const mine=M.slots.filter(s=>s.src===id);if(!mine.length)continue;any=true;lc.append(el('div','cat',name));
-    for(const s of mine){
-      const row=el('div','lrow');
-      const sl=mkSlider(MOD_TARGETS[s.dst],-1,1,s.amt,v=>{s.amt=v;dirty();},{fmt:v=>(v>0?'+':'')+Math.round(v*100)+'%'});sl.style.flex='1';sl.querySelector('.sn').style.width='108px';
-      const rm=el('button','b warn','✕');rm.onclick=()=>{pushHist();M.slots=M.slots.filter(x=>x!==s);dirty();fillSBody(l,$('#sbody'));};
-      row.append(sl,rm);lc.append(row);}
+  if(!M.slots.length)lc.append(Object.assign(el('div'),{textContent:'Nothing assigned. Turn on ◎ Assign and tap a circle next to any control, or press ＋.',style:'color:var(--dim);font-size:12px;padding:6px 0;line-height:1.4'}));
+  for(const s of M.slots){
+    const row=el('div','mrow'),top=el('div','mt');
+    top.append(Object.assign(el('span'),{textContent:SRC_NAME[s.src]+' → '+MOD_TARGETS[s.dst]}));
+    const rm=el('button',null,'✕');rm.onclick=()=>{pushHist();M.slots=M.slots.filter(x=>x!==s);dirty();fillSBody(l,$('#sbody'));};top.append(rm);
+    const sl=mkSlider('',-1,1,s.amt,v=>{s.amt=v;dirty();},{fmt:v=>(v>0?'+':'')+Math.round(v*100)+'%'});
+    row.append(top,sl);lc.append(row);
   }
-  if(!any)lc.append(Object.assign(el('div'),{textContent:'No modulation yet. Turn on ◎ Assign and tap a circle, or press ＋ New.',style:'color:var(--dim);font-size:13px;padding:6px 0'}));
   requestAnimationFrame(()=>rps.forEach(f=>f()));
   if(UI._liveRaf2)cancelAnimationFrame(UI._liveRaf2);let was=false;
   const tick=()=>{if(!body.isConnected||UI.tab!=='sound'||UI.sp!=='mods'){UI._liveRaf2=0;return;}const on=act().length>0;if(on||was)lives.forEach(v=>v.paint());was=on;UI._liveRaf2=requestAnimationFrame(tick);};
@@ -580,16 +596,20 @@ function modPage(l,body){
     glowLine(x,pts,H);const cf=biqMag(F.type,F.cut,Q,F.cut),cy=H-8-clamp((20*Math.log10(Math.max(1e-4,cf))+40)/64,0,1)*(H-16);dot(x,fx2(F.cut)*W,cy);
   },(fx,fy,ph)=>{F.cut=clamp(20*Math.pow(1000,fx),30,18000);F.res=clamp((.78-fy)/.66*20,0,20);dirty();rp();},(x,W,H)=>{
     const fe=F.envOn===0?0:F.env,Q=fQ(F);
-    for(const v of act()){const t=now_()-v.t0,peak=F.cut*Math.pow(2,fe*5),sus=F.cut*Math.pow(2,fe*5*F.s);let cut=F.cut;
+    for(const v of act()){
+      if(v.mod&&(v.mod.fcut||v.mod.fres)){const mc=clamp(F.cut*Math.pow(2,(v.mod.fcut||0)*4),30,19000),mq=fQ({...F,res:clamp(F.res+(v.mod.fres||0)*20,0,40)}),pp=[];for(let i=0;i<=120;i++){const f=20*Math.pow(1000,i/120),db=20*Math.log10(Math.max(1e-4,biqMag(F.type,mc,mq,f)));pp.push([i/120*W,H-8-clamp((db+40)/64,0,1)*(H-16)]);}x.save();x.strokeStyle='rgba(190,120,255,.9)';x.lineWidth=2;x.shadowColor='#a24bff';x.shadowBlur=8;x.beginPath();pp.forEach((q,i)=>x[i?'lineTo':'moveTo'](q[0],q[1]));x.stroke();x.restore();}
+const t=now_()-v.t0,peak=F.cut*Math.pow(2,fe*5),sus=F.cut*Math.pow(2,fe*5*F.s);let cut=F.cut;
       if(Math.abs(fe)>.01)cut=t<Math.max(.002,F.a)?F.cut*Math.pow(peak/F.cut,t/Math.max(.002,F.a)):sus+(peak-sus)*Math.exp(-(t-Math.max(.002,F.a))/(F.d/3+.005));
       if(Lf.depth>0&&Lf.target===0)cut*=Math.pow(2,lfoV(t*(P.bpm/60)/LFO_DIVS[Lf.rate][1])*Lf.depth*4800/1200);
+      if(v.mod&&v.mod.fcut)cut*=Math.pow(2,v.mod.fcut*4);
       cut=clamp(cut,30,19000);const db=20*Math.log10(Math.max(1e-4,biqMag(F.type,cut,Q,cut)));const px=fx2(cut)*W,py=H-8-clamp((db+40)/64,0,1)*(H-16);
       x.save();x.strokeStyle='rgba(255,255,255,.35)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,5);}})));
   fc.c.append(el('div',null,'<span style="color:var(--dim);font-size:11px">Drag the dot: left/right = cutoff, up/down = resonance</span>'));
   sl(fc.c,'Cutoff',30,18000,()=>F.cut,v=>F.cut=v,{log:true,mod:'fcut',fmt:v=>v>=1000?(v/1000).toFixed(1)+' k':Math.round(v)+' Hz'});
   sl(fc.c,'Resonance',0,20,()=>F.res,v=>F.res=v,{mod:'fres'});
   fc.c.append(toggleBtn('Filter envelope',()=>F.envOn!==0,v=>{F.envOn=v?1:0;ch();}));
-  sl(fc.c,'Env amount',0,1,()=>F.env,v=>F.env=v,{fmt:v=>Math.round(v*100)+'%'});
+  sl(fc.c,'Env amount',-1,1,()=>F.env,v=>F.env=v,{fmt:v=>(v>0?'+':'')+Math.round(v*100)+'%'});
+  fc.c.append(el('div',null,'<span style="color:var(--dim);font-size:11px">+ starts open and closes (right → left) · − starts closed and opens (left → right)</span>'));
   sl(fc.c,'Env decay',.02,3,()=>F.d,v=>F.d=v,{log:true,fmt:v=>v.toFixed(2)+' s'});
   // ---- AMP ENVELOPE ----
   const ac=sliderCard('Amp envelope',body);
@@ -863,3 +883,8 @@ function init(){
   window.SP={get P(){return P;},UI,V,R,Seq,Rec,Lit,A,midiBytes,importMidi,buildMidi,parseMidi,exportTracks,loadProject,showTab,stampClip,selectLayer,defaultProject,normalize,renderAll,undo,redo,curLayer,activePat};
 }
 init();
+
+// ---- landscape: nav tabs live in the header row; portrait: nav on top under the header ----
+(function(){const mq=matchMedia('(max-height:480px)'),tabs=document.getElementById('tabs'),top=document.getElementById('top'),app=document.getElementById('app');
+  const place=()=>{if(mq.matches){top.append(tabs);tabs.classList.add('inhead');}else{app.insertBefore(tabs,document.getElementById('layers'));tabs.classList.remove('inhead');}};
+  place();mq.addEventListener?mq.addEventListener('change',place):mq.addListener(place);})();

@@ -338,6 +338,7 @@ function startVoice(layer,pitch,t,vel){
       const n=c.currentTime;if(n>v.end+Am.r*1.6+.15){modStop();return;}
       const tt=Math.max(0,n-t),acc={};
       for(const sl of slots)acc[sl.dst]=(acc[sl.dst]||0)+sl.amt*srcV(sl.src,tt);
+      vi.mod=acc;
       const T=(prm,val)=>prm.setTargetAtTime(val,n,.025);
       try{
         if((acc.morph!==undefined||acc.warp!==undefined)&&MH.wave.length){const mq=clamp(W.morph+(acc.morph||0),0,1),wq=clamp(W.wa+(acc.warp||0),0,1),key=Math.round(mq*50)+'|'+Math.round(wq*20);

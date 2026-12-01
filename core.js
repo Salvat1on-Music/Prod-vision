@@ -8,7 +8,7 @@ function closeModal(){$('#modal').classList.remove('show');}
 $('#modal').addEventListener('pointerdown',e=>{if(e.target.id==='modal')closeModal();});
 function mkSlider(label,min,max,val,onInput,o={}){
   const log=!!o.log,step=o.step||0,fmt=o.fmt||(v=>String(+v.toFixed(2)));
-  const w=el('label','sl');w.innerHTML=`<span class="sn">${label}</span><input type="range" min="0" max="1000" step="1"><output></output>`;
+  const w=el('label','sl');w.innerHTML=`<span class="sn">${label}</span><span class="tw"><input type="range" min="0" max="1000" step="1"></span><output></output>`;
   const inp=w.querySelector('input'),out=w.querySelector('output');
   const toPos=v=>log?Math.log(v/min)/Math.log(max/min)*1000:(v-min)/(max-min)*1000;
   const toVal=p=>{let v=log?min*Math.pow(max/min,p/1000):min+(max-min)*p/1000;if(step)v=Math.round(v/step)*step;return clamp(v,min,max);};
@@ -16,6 +16,7 @@ function mkSlider(label,min,max,val,onInput,o={}){
   inp.addEventListener('input',()=>{const v=toVal(+inp.value);out.textContent=fmt(v);onInput(v);});
   w.setVal=v=>{inp.value=toPos(v);out.textContent=fmt(v);};
   if(o.mod&&UI.assign&&typeof modDot==='function')w.insertBefore(modDot(o.mod),w.firstChild);
+  if(o.mod&&typeof modBind==='function')modBind(w.querySelector('.tw'),o.mod,()=>inp.value/1000,false);
   return w;
 }
 const SCALES={Chromatic:null,Major:[0,2,4,5,7,9,11],Minor:[0,2,3,5,7,8,10],Dorian:[0,2,3,5,7,9,10],Phrygian:[0,1,3,5,7,8,10],Lydian:[0,2,4,6,7,9,11],Mixolydian:[0,2,4,5,7,9,10],'Harm. Minor':[0,2,3,5,7,8,11],'Pent. Minor':[0,3,5,7,10],'Pent. Major':[0,2,4,7,9],Blues:[0,3,5,6,7,10]};
