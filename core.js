@@ -150,7 +150,7 @@ const Store={
 let saveT=null;
 function scheduleSave(){clearTimeout(saveT);saveT=setTimeout(()=>Store.save(P),500);}
 function flushSave(){if(saveT){clearTimeout(saveT);saveT=null;Store.save(P);}}
-function dirty(){Seq.dirty=true;scheduleSave();}
+function dirty(){Seq.dirty=true;scheduleSave();if(typeof liveTweak==='function')liveTweak();}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushSave();});
 addEventListener('pagehide',flushSave);
 function saveUserPresets(){try{localStorage.setItem('sp:presets',JSON.stringify(USER_PRESETS));}catch(e){}}

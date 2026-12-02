@@ -419,7 +419,7 @@ function enginePage(l,body){
   // engine selector + mini mixer
   const eb2=el('div','eb'),et=el('div','etabs'),mm=el('div','mm');
   ENG_KEYS.forEach((kk,i)=>{
-    const b=el('button',kk===k?'act':'',ENG_NAMES[i]);b.onclick=()=>{UI.eng=kk;fillSBody(l,$('#sbody'));};et.append(b);
+    const b=el('button',kk===k?'act':'');b.innerHTML='<span class="ei">'+['〜','⫴','⚙','▦'][i]+'</span><span>'+ENG_NAMES[i]+'</span>';b.onclick=()=>{UI.eng=kk;fillSBody(l,$('#sbody'));};et.append(b);
     const col=el('div','col'),on=el('button',E[kk].on?'on':'',ENG_NAMES[i][0]);
     on.onclick=()=>{E[kk].on=E[kk].on?0:1;on.classList.toggle('on',!!E[kk].on);dirty();};
     col.append(on,segBar(()=>E[kk].lvl,v=>{E[kk].lvl=v;dirty();},true,['wlvl','slvl','alvl','nlvl'][i]));if(UI.assign)col.append(modDot(['wlvl','slvl','alvl','nlvl'][i]));mm.append(col);
@@ -446,23 +446,28 @@ function drawHex(cv,l,k){
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;}
   const x=cv.getContext('2d'),e=l.patch.eng[k],col=getComputedStyle(cv).getPropertyValue('--c').trim()||l.color;
   x.clearRect(0,0,W,H);const cx=W/2,cy=H/2,R=Math.min(W,H*1.05)/2-4;
-  const gr=x.createLinearGradient(0,0,W,H);gr.addColorStop(0,'#ff3b57');gr.addColorStop(.6,'#ff7a5c');gr.addColorStop(1,'#b3123a');x.lineWidth=2.5*dpr;x.strokeStyle=gr;x.fillStyle='rgba(16,21,29,.95)';x.beginPath();
-  for(let i=0;i<6;i++){const a=Math.PI/3*i+Math.PI/6;x[i?'lineTo':'moveTo'](cx+R*Math.cos(a),cy+R*Math.sin(a));}x.closePath();x.fill();x.stroke();
+  const hexP=(r)=>{x.beginPath();for(let i=0;i<6;i++){const a=Math.PI/3*i+Math.PI/6;x[i?'lineTo':'moveTo'](cx+r*Math.cos(a),cy+r*Math.sin(a));}x.closePath();};
+  // bevelled steel frame, dark core, red neon edge
+  hexP(R);x.fillStyle='#16181d';x.fill();x.lineWidth=5*dpr;x.strokeStyle='#4a4d55';x.stroke();
+  hexP(R-5*dpr);const bg=x.createRadialGradient(cx,cy,2,cx,cy,R);bg.addColorStop(0,'#3a0a12');bg.addColorStop(.7,'#12060a');bg.addColorStop(1,'#050204');x.fillStyle=bg;x.fill();
+  x.save();x.shadowColor='#ff2d4a';x.shadowBlur=14*dpr;x.lineWidth=2.2*dpr;x.strokeStyle='#ff3b57';hexP(R-5*dpr);x.stroke();x.restore();
+  x.save();x.globalAlpha=.25;x.strokeStyle='#ff6b7a';x.lineWidth=1*dpr;x.beginPath();x.moveTo(cx,cy-R*.8);x.lineTo(cx,cy+R*.8);x.moveTo(cx-R*.7,cy);x.lineTo(cx+R*.7,cy);x.stroke();x.restore();
   const N=160,ys=new Float32Array(N);
   if(k==='wave'){
     const h=waveHarmonics(e.table,e.morph,e.wm,e.wa);
     for(let i=0;i<N;i++){const t=i/N*Math.PI*2;let y=0;for(let n=1;n<h.re.length;n++)y+=h.re[n]*Math.cos(n*t)+h.im[n]*Math.sin(n*t);ys[i]=y;}
   }else for(let i=0;i<N;i++){const t=i/N*Math.PI*2;
     if(k==='sub'){ys[i]=[Math.sin(t),2/Math.PI*Math.asin(Math.sin(t)),Math.sign(Math.sin(t)),1-i/N*2][e.shape|0];}
-    else if(k==='metal'){const ra=1+e.ratio*3;ys[i]=e.type===0?Math.sin(t)*Math.sin(t*ra*2):e.type===1?Math.sin(t+e.amt*3*Math.sin(t*ra*2)):e.type===2?pdCurve(e.amt,e.ratio)[Math.round(i/N*2047)]:Math.sign(Math.sin(t))*Math.sin(t*(2+ra*2));}
+    else if(k==='metal'){const ra=1+e.ratio*3;ys[i]=e.type===4?Math.sin(Math.sin(t)*(1+e.amt*9)*1.2):e.type===5?(i/N<.1+e.ratio*.8?1:-1):e.type===6?Math.sin(t)*Math.sin(t*(1+e.ratio*14))*e.amt+Math.sin(t)*(1-e.amt):e.type===0?Math.sin(t)*Math.sin(t*ra*2):e.type===1?Math.sin(t+e.amt*3*Math.sin(t*ra*2)):e.type===2?pdCurve(e.amt,e.ratio)[Math.round(i/N*2047)]:Math.sign(Math.sin(t))*Math.sin(t*(2+ra*2));}
     else ys[i]=(Math.sin(i*12.9898)*43758.5453%1)*2-1;}
   let m=0;for(let i=0;i<N;i++)m=Math.max(m,Math.abs(ys[i]));if(m<1e-6)m=1;
-  x.beginPath();x.lineWidth=2.5*dpr;x.strokeStyle='#fff';
-  for(let i=0;i<N;i++){const px=cx-R*.78+i/(N-1)*R*1.56,py=cy-ys[i]/m*R*.5;x[i?'lineTo':'moveTo'](px,py);}x.stroke();
+  for(const pass of [0,1]){x.save();x.beginPath();x.lineJoin='round';
+    if(pass===0){x.lineWidth=4*dpr;x.strokeStyle='#ff2d4a';x.shadowColor='#ff2d4a';x.shadowBlur=12*dpr;}else{x.lineWidth=1.4*dpr;x.strokeStyle='#ffd0d6';}
+    for(let i=0;i<N;i++){const px=cx-R*.78+i/(N-1)*R*1.56,py=cy-ys[i]/m*R*.5;x[i?'lineTo':'moveTo'](px,py);}x.stroke();x.restore();}
 }
 function sliderCard(title,body){const c=el('div','card'),h=el('h3',null,title);c.append(h);body.append(c);return {c,h};}
 // ---- modulation: sources, targets, assign circles, MOD tab ----
-const MOD_TARGETS={morph:'Wave morph',warp:'Wave warp amount',wlvl:'Wave level',wpitch:'Wave pitch',spread:'Swarm spread',slvl:'Sub level',aamt:'Adv. synthesis amount',aratio:'Adv. synthesis ratio / reso',alvl:'Adv. synthesis level',nlvl:'Noise level',ntone:'Noise tone',fcut:'Filter cutoff',fres:'Filter resonance',vol:'Volume'};
+const MOD_TARGETS={morph:'Wave morph',warp:'Wave warp amount',wlvl:'Wave level',wpitch:'Wave pitch (±4 oct)',spread:'Swarm spread',slvl:'Sub level',aamt:'Adv. synthesis amount',aratio:'Adv. synthesis ratio / reso',alvl:'Adv. synthesis level',nlvl:'Noise level',ntone:'Noise tone',fcut:'Filter cutoff',fres:'Filter resonance',vol:'Volume',spitch:'Sub pitch',xfcut:'FX filter cutoff',xfres:'FX filter resonance',xdisp:'Disperser frequency',xshift:'Frequency shift',xwidth:'Stereo width'};
 const MOD_SRC=[['lfo1','LFO 1'],['lfo2','LFO 2'],['lfo3','LFO 3'],['env','Mod envelope'],['vel','Velocity'],['key','Keytrack'],['rand','Random']];
 const SRC_NAME=Object.fromEntries(MOD_SRC);
 function modDot(dst){
@@ -481,14 +486,14 @@ function modMenu(dst){
   }
   w.append(el('div','cat','Add source'));
   const ch=el('div','chips');
-  for(const [id,name] of MOD_SRC){if(mine.some(s=>s.src===id))continue;
+  for(const [id,name] of MOD_SRC){if(mine.some(s=>s.src===id)||(dst[0]==='x'&&!/^lfo/.test(id)))continue;
     const b=el('button','b',name);b.onclick=()=>{if(M.slots.length>=12)return toast('12 modulations max');pushHist();M.slots.push({src:id,dst,amt:.5});UI.assign=false;dirty();closeModal();refresh();modMenu(dst);};ch.append(b);}
   w.append(ch);
   const done=el('button','b on','Done');done.style.marginTop='12px';done.onclick=()=>{closeModal();refresh();};w.append(done);
   modal('Modulate · '+MOD_TARGETS[dst],w);
 }
 // ---- live modulation bars (purple range inside each assigned control) ----
-const MODREG=[],MODSCALE={fcut:.4334,wpitch:12/72};
+const MODREG=[],MODSCALE={fcut:.4334,wpitch:48/72,spitch:48/72};
 function modBind(host,dst,pos0,vertical){const ghost=el('i','mghost'),bar=el('i','mbar');if(vertical){ghost.classList.add('v');bar.classList.add('v');}host.append(ghost,bar);MODREG.push({host,dst,pos0,vertical,ghost,bar});}
 function liveAcc(l,dst){const n=Lit.now();for(let i=A.visV.length-1;i>=0;i--){const v=A.visV[i];if(v.lid===l.id&&v.mod&&n>=v.t0-.02&&(v.rel==null||n<v.rel+Math.max(.3,l.patch.amp.r*1.6)+.05))return v.mod[dst]||0;}return null;}
 function setRange(e,vert,a,b){const w=Math.max(b-a,.015);e.style.display='block';if(vert){e.style.bottom=(a*100)+'%';e.style.height=(w*100)+'%';}else{e.style.left='calc(8px + (100% - 16px) * '+a+')';e.style.width='calc((100% - 16px) * '+w+')';}}
@@ -537,10 +542,13 @@ function modsPage(l,body){
     const L=M[id],card=el('div','card mc'),hd=el('div','mh');
     const ss=el('select');['Sine','Tri','Square','Saw','Custom'].forEach((n,k)=>ss.add(new Option(n,k)));ss.value=L.pre!=null?L.pre:L.shape;
     const rs=el('select');LFO_DIVS.forEach((d,k)=>rs.add(new Option(d[0],k)));rs.value=L.rate;
-    hd.append(el('b',null,'LFO '+(i+1)),ss,rs);
+    const mb=el('button','b mmode');mb.onclick=()=>{L.mode=L.mode===1?0:1;dirty();setMb();v.paint();};
+    const setMb=()=>{mb.textContent=L.mode===1?'1×':'∞';mb.title=L.mode===1?'One-shot: runs once per note':'Continuous: loops while the note is held';mb.classList.toggle('on',L.mode===1);};
+    hd.append(el('b',null,'LFO'+(i+1)),ss,rs,mb);
     const v=shapeEd(50,{y0:-1,y1:1,maxX:.995,pts:()=>L.pts,at:x=>lfoAt(L,x),change:()=>{L.pre=4;ss.value=4;dirty();},
-      live:(x,W,H)=>{for(const vv of act()){const fr=(((now_()-vv.t0)*(P.bpm/60))/LFO_DIVS[L.rate][1])%1,px=6+fr*(W-12),py=H-6-(lfoAt(L,fr)+1)/2*(H-12);
+      live:(x,W,H)=>{for(const vv of act()){const rawp=((now_()-vv.t0)*(P.bpm/60))/LFO_DIVS[L.rate][1],fr=L.mode===1?Math.min(.999,rawp):rawp%1,px=6+fr*(W-12),py=H-6-(lfoAt(L,fr)+1)/2*(H-12);
         x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,4);}}});
+    setMb();
     ss.onchange=()=>{const k=+ss.value;if(k<4){const pr=LFO_PRE[k];L.pts=pr.pts.map(p=>p.slice());L.sm=pr.sm;L.shape=k;L.pre=k;dirty();v.paint();}};
     rs.onchange=()=>{L.rate=+rs.value;dirty();v.paint();};
     lives.push(v);rps.push(v.paint);card.append(hd,v);left.append(card);
@@ -548,11 +556,13 @@ function modsPage(l,body){
   const E=M.env,ec=el('div','card mc'),eh=el('div','mh');
   const ls=el('select');[[.1,'100ms'],[.2,'200ms'],[.4,'400ms'],[.8,'800ms'],[1.5,'1.5s'],[3,'3s']].forEach(([vv,n])=>ls.add(new Option(n,vv)));
   const closest=[.1,.2,.4,.8,1.5,3].reduce((a,b)=>Math.abs(b-E.len)<Math.abs(a-E.len)?b:a);ls.value=closest;E.len=closest===E.len?E.len:E.len;
-  eh.append(el('b',null,'Mod envelope'),ls);
+  const emb=el('button','b mmode');emb.onclick=()=>{E.mode=E.mode===0?1:0;dirty();setEmb();ev.paint();};
+  const setEmb=()=>{emb.textContent=E.mode===0?'∞':'1×';emb.title=E.mode===0?'Looping envelope':'One-shot: runs once per note';emb.classList.toggle('on',E.mode!==0);};
+  eh.append(el('b',null,'Mod env'),ls,emb);
   const ev=shapeEd(50,{y0:0,y1:1,maxX:1,fill:1,pts:()=>E.pts,at:x=>modEnvAt(E,x*E.len),change:()=>{dirty();},
-    live:(x,W,H)=>{for(const vv of act()){const fr=clamp((now_()-vv.t0)/E.len,0,1),px=6+fr*(W-12),py=H-6-modEnvAt(E,fr*E.len)*(H-12);
+    live:(x,W,H)=>{for(const vv of act()){const raw=(now_()-vv.t0)/E.len,fr=E.mode===0?raw%1:clamp(raw,0,1),px=6+fr*(W-12),py=H-6-modEnvAt(E,fr*E.len)*(H-12);
       x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,4);}}});
-  ls.onchange=()=>{E.len=+ls.value;dirty();ev.paint();};
+  ls.onchange=()=>{E.len=+ls.value;dirty();ev.paint();};setEmb();
   ec.append(eh,ev);left.append(ec);rps.push(ev.paint);lives.push(ev);
   // ---- right: every modulation ----
   const lc=el('div','card mc'),lh=el('div','mh');lh.append(el('b',null,'Modulations'));
@@ -560,7 +570,7 @@ function modsPage(l,body){
   addb.onclick=()=>{
     const w=el('div'),ss=el('select'),ts=el('select');ss.style.width=ts.style.width='100%';ts.style.marginTop='8px';
     MOD_SRC.forEach(([id,n])=>ss.add(new Option(n,id)));Object.keys(MOD_TARGETS).forEach(k=>ts.add(new Option(MOD_TARGETS[k],k)));
-    const ok=el('button','b on','Add');ok.style.marginTop='12px';ok.onclick=()=>{if(M.slots.some(s=>s.src===ss.value&&s.dst===ts.value)){closeModal();return toast('Already assigned');}
+    const ok=el('button','b on','Add');ok.style.marginTop='12px';ok.onclick=()=>{if(ts.value[0]==='x'&&!/^lfo/.test(ss.value)){closeModal();return toast('Effects can only be modulated by LFOs');}if(M.slots.some(s=>s.src===ss.value&&s.dst===ts.value)){closeModal();return toast('Already assigned');}
       if(M.slots.length>=12){closeModal();return toast('12 modulations max');}pushHist();M.slots.push({src:ss.value,dst:ts.value,amt:.5});dirty();closeModal();fillSBody(l,$('#sbody'));};
     w.append(el('div','cat','Source'),ss,el('div','cat','Target'),ts,ok);modal('New modulation',w);};
   lc.append(Object.assign(el('div'),{textContent:'Shape LFOs and the envelope: double-tap to add a point (8 max), drag points, double-tap a point to remove it.',style:'color:var(--dim);font-size:11px;line-height:1.4;padding:2px 0 6px'}));
@@ -700,12 +710,44 @@ function fxPage(l,body){
       x.fillStyle='rgba(255,255,255,.5)';x.font='11px system-ui';x.fillText('drive '+pc(d.drive)+' · mix '+pc(d.mix),8,14);},
       (fx,fy)=>{d.mix=clamp(fx,0,1);d.drive=clamp(1-(fy-.05)/.9,0,1);ap();})));
     S(c,'Drive',0,1,()=>d.drive,v=>d.drive=v,{fmt:pc});S(c,'Mix',0,1,()=>d.mix,v=>d.mix=v,{fmt:pc});});
+  ensureFx(F);
+  const FTY=['Low pass','High pass','Band pass','Notch','Low shelf','High shelf','Peak','Phaser','Comb','Formant'];
+  const fmag=(d,f)=>{const ty=d.type|0,cut=d.cut,q=Math.max(.7,d.res);
+    if(ty<4)return biqMag(ty,cut,ty<2?Math.max(.5,d.res):q,f);
+    if(ty===4)return 1+(Math.pow(10,(d.res*1.6-8)/20)-1)/(1+Math.pow(f/cut,4));
+    if(ty===5)return 1+(Math.pow(10,(d.res*1.6-8)/20)-1)/(1+Math.pow(cut/f,4));
+    if(ty===6)return 1+(Math.pow(10,(d.res*1.6-8)/20)-1)*Math.exp(-Math.pow(Math.log2(f/cut),2)*2);
+    if(ty===7)return Math.abs(Math.cos(Math.log2(f/cut)*4))*.8+.2;
+    if(ty===8){const g=clamp(d.res/12,.1,.95);return Math.sqrt(1+g*g+2*g*Math.cos(2*Math.PI*f/Math.max(30,cut)));}
+    const vp=clamp(Math.log(cut/30)/Math.log(600),0,1)*4,vi=Math.min(3,Math.floor(vp)),vf=vp-vi;let s=.12;for(let k=0;k<3;k++){const fc=VOWELS[vi][k]*(1-vf)+VOWELS[vi+1][k]*vf;s+=Math.exp(-Math.pow(Math.log2(f/fc),2)*(6+d.res*.5));}return s;};
+  mk('Filter',F.filt,c=>{const d=F.filt,sel=el('select');sel.style.cssText='width:100%;height:36px;margin-bottom:6px';FTY.forEach((n,i)=>sel.add(new Option(n,i)));sel.value=d.type;sel.onchange=()=>{d.type=+sel.value;ap();};c.append(sel);
+    c.append(add(viz(96,(x,W,H)=>{gridBG(x,W,H,[.25,.5,.75],[.25,.5,.75]);const pts=[];for(let i=0;i<=200;i++){const f=20*Math.pow(1000,i/200),db=20*Math.log10(Math.max(1e-4,fmag(d,f)));pts.push([i/200*W,H-8-clamp((db+30)/54,0,1)*(H-16)]);}glowLine(x,pts);},
+      (fx,fy)=>{d.cut=clamp(30*Math.pow(600,fx),30,18000);d.res=clamp((1-fy)*14,0,20);ap();})));
+    S(c,'Cutoff',30,18000,()=>d.cut,v=>d.cut=v,{log:true,mod:'xfcut',fmt:v=>v>=1000?(v/1000).toFixed(1)+' k':Math.round(v)+' Hz'});S(c,'Resonance',0,20,()=>d.res,v=>d.res=v,{mod:'xfres',fmt:v=>v.toFixed(1)});S(c,'Mix',0,1,()=>d.mix,v=>d.mix=v,{fmt:pc});});
+  mk('Phase disperser · 32 all-pass',F.disp,c=>{const d=F.disp;
+    c.append(add(viz(80,(x,W,H)=>{gridBG(x,W,H,[],[.5]);for(let i=0;i<32;i++){const fq=clamp(d.freq*Math.pow(2,(i/31-.5)*2*(.4+d.spread*3)),30,18000),px=Math.log(fq/20)/Math.log(1000)*W,h=(.25+Math.min(1,(.35+d.amt*5)/6)*.7)*(H-14);
+        x.save();x.strokeStyle='rgba(255,59,87,.85)';x.shadowColor='#ff3b57';x.shadowBlur=6;x.lineWidth=2;x.beginPath();x.moveTo(px,H-6);x.lineTo(px,H-6-h*(0.55+.45*Math.sin(i*1.7)));x.stroke();x.restore();}},
+      (fx,fy)=>{d.freq=clamp(40*Math.pow(200,fx),40,8000);d.amt=clamp(1-fy,0,1);ap();})));
+    S(c,'Amount',0,1,()=>d.amt,v=>d.amt=v,{fmt:pc});S(c,'Frequency',40,8000,()=>d.freq,v=>d.freq=v,{log:true,mod:'xdisp',fmt:v=>Math.round(v)+' Hz'});S(c,'Spread',0,1,()=>d.spread,v=>d.spread=v,{fmt:pc});S(c,'Mix',0,1,()=>d.mix,v=>d.mix=v,{fmt:pc});});
+  mk('Frequency shifter',F.fshift,c=>{const d=F.fshift;
+    const bt=el('div','chips');[['Low','lo'],['Mid','mid'],['High','hi']].forEach(([n,k])=>bt.append(toggleBtn(n,()=>d[k],v=>{d[k]=v;ap();})));c.append(bt);
+    c.append(add(viz(76,(x,W,H)=>{const bands=[[0,.3,'lo'],[.3,.7,'mid'],[.7,1,'hi']],sh=clamp(d.hz/1000,-1,1)*W*.18;gridBG(x,W,H,[],[]);
+      bands.forEach(([a,b,k])=>{x.save();x.globalAlpha=.25;x.fillStyle='#fff';for(let i=0;i<9;i++){const px=(a+(b-a)*(i+.5)/9)*W,hh=(H-20)*(.45+.4*Math.sin(i*2.1+a*9));x.fillRect(px-2,H-8-hh,4,hh);}x.restore();
+        if(d[k]){x.save();x.fillStyle='#ff3b57';x.shadowColor='#ff3b57';x.shadowBlur=8;for(let i=0;i<9;i++){const px=(a+(b-a)*(i+.5)/9)*W+sh,hh=(H-20)*(.45+.4*Math.sin(i*2.1+a*9));x.fillRect(px-2,H-8-hh,4,hh);}x.restore();}});},
+      (fx)=>{d.hz=clamp(Math.round((fx*2-1)*1000),-1000,1000);ap();})));
+    S(c,'Shift',-1000,1000,()=>d.hz,v=>d.hz=Math.round(v),{mod:'xshift',step:1,fmt:v=>(v>0?'+':'')+Math.round(v)+' Hz'});S(c,'Mix',0,1,()=>d.mix,v=>d.mix=v,{fmt:pc});});
   mk('Chorus',F.chorus,c=>{const d=F.chorus;
     c.append(add(viz(90,(x,W,H)=>{gridBG(x,W,H,[],[.5]);const cyc=1+d.rate*1.5,pts=[],pts2=[];for(let i=0;i<=200;i++){const t=i/200;pts.push([t*W,H/2-Math.sin(t*Math.PI*6)*(H/2-14)]);
       pts2.push([t*W,H/2-Math.sin(t*Math.PI*6+d.depth*2.2*Math.sin(t*Math.PI*2*cyc))*(H/2-14)]);}
       x.save();x.globalAlpha=.3;x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();pts.forEach((p,i)=>x[i?'lineTo':'moveTo'](p[0],p[1]));x.stroke();x.restore();glowLine(x,pts2);},
       (fx,fy)=>{d.rate=clamp(.1*Math.pow(50,fx),.1,5);d.depth=clamp(1-fy,0,1);ap();})));
     S(c,'Rate',.1,5,()=>d.rate,v=>d.rate=v,{log:true,fmt:v=>v.toFixed(1)+' Hz'});S(c,'Depth',0,1,()=>d.depth,v=>d.depth=v,{fmt:pc});S(c,'Mix',0,1,()=>d.mix,v=>d.mix=v,{fmt:pc});});
+  mk('Widener',F.wide,c=>{const d=F.wide;
+    c.append(add(viz(80,(x,W,H)=>{gridBG(x,W,H,[],[.5]);const cx=W/2,cy=H/2,sp=(.15+d.width*.8)*W*.4;
+      for(const sgn of [-1,1]){const g=x.createRadialGradient(cx+sgn*sp,cy,2,cx+sgn*sp,cy,H*.55);g.addColorStop(0,'rgba(255,59,87,.85)');g.addColorStop(1,'rgba(255,59,87,0)');x.fillStyle=g;x.beginPath();x.arc(cx+sgn*sp,cy,H*.55,0,7);x.fill();}
+      x.save();x.globalAlpha=.4*d.depth+.1;x.strokeStyle='#fff';x.beginPath();x.ellipse(cx,cy,sp+H*.3,H*.4,0,0,7);x.stroke();x.restore();dot(x,cx-sp,cy,5);dot(x,cx+sp,cy,5);},
+      (fx,fy)=>{d.width=clamp(fx,0,1);d.depth=clamp(1-fy,0,1);ap();})));
+    S(c,'Width',0,1,()=>d.width,v=>d.width=v,{mod:'xwidth',fmt:pc});S(c,'Depth',0,1,()=>d.depth,v=>d.depth=v,{fmt:pc});S(c,'Mix',0,1,()=>d.mix,v=>d.mix=v,{fmt:pc});});
   mk('Delay',F.delay,c=>{const d=F.delay;
     c.append(stepBtns(DLY_DIVS.map(x=>x[0]),()=>d.div,v=>{d.div=v;ap();}));
     c.append(add(viz(100,(x,W,H)=>{const bw=Math.max(5,W/40),n=Math.min(14,Math.floor(DLY_DIVS[d.div][1]>0?W/(DLY_DIVS[d.div][1]*W/6):6)+1),sp=DLY_DIVS[d.div][1]*W/6;
@@ -755,17 +797,28 @@ function buildKeyboard(l){
 }
 function kbDown(pid,k){
   const l=curLayer();if(!l||l.type!=='synth'||!audioInit())return;const p=+k.dataset.p,t=A.ctx.currentTime+.002;
-  const v=startVoice(l,p,t,100);KB.held.set(pid,{p,v,el:k,lit:Lit.add(p,t,t+3600,l.id)});k.classList.add('dn');Rec.down(p,100);
+  const v=startVoice(l,p,t,100);KB.held.set(pid,{p,v,el:k,t0:t,lid:l.id,lit:Lit.add(p,t,t+3600,l.id)});k.classList.add('dn');Rec.down(p,100);
 }
 function kbUp(pid){
   const h=KB.held.get(pid);if(!h)return;KB.held.delete(pid);
   const t=A.ctx.currentTime;if(h.v)h.v.release(t);if(h.lit)h.lit.e=t;h.el.classList.remove('dn');Rec.up(h.p);
 }
+// while keys are held, any patch change re-triggers them softly (no attack restart) so tweaks are heard immediately
+let liveT=0;
+function liveTweak(){
+  if(liveT||!KB.held.size||UI.tab!=='sound')return;
+  liveT=setTimeout(()=>{liveT=0;const l=curLayer();if(!l||l.type!=='synth'||!A.ctx)return;const t=A.ctx.currentTime+.004;
+    for(const h of KB.held.values()){if(!h.v||h.lid!==l.id)continue;const nv=startVoice(l,h.p,t,100,{soft:true,age:t-h.t0});if(nv){const old=h.v;old.kill(t);h.v=nv;}}},70);
+}
 async function toggleRec(){
   const l=curLayer();if(!l||l.type!=='synth')return;
   if(Rec.armed){Rec.armed=false;Rec.finish();return;}
   const cur=activePat(l);
-  if(cur.notes&&cur.notes.length){pushHist();const np=newPatSynth('Take '+(l.patterns.length+1),cur.bars||4);l.patterns.push(np);l.active=np.id;Seq.dirty=true;dirty();if(typeof refreshPatBars==='function')refreshPatBars();toast('Recording into new pattern "'+np.name+'"');}
+  if(cur.notes&&cur.notes.length){ // every take lands on its own new track (same sound), so takes stack and play together
+    pushHist();const bars=cur.bars||4,base=String(l.name).replace(/ take \d+$/,''),n=P.layers.filter(x=>String(x.name).startsWith(base+' take')).length+2;
+    const nl=JSON.parse(JSON.stringify(l));nl.id=uid();nl.name=base+' take '+n;nl.mute=false;nl.solo=false;nl.color=COLORS[P.layers.length%8];
+    const np=newPatSynth('Take '+n,bars);nl.patterns=[np];nl.active=np.id;nl.clips=[{id:uid(),pat:np.id,s:0,len:bars*BAR}];
+    P.layers.splice(P.layers.indexOf(l)+1,0,nl);Seq.dirty=true;dirty();selectLayer(nl.id);toast('New track "'+nl.name+'" for this take');}
   Rec.armed=true;Rec.count=0;uiRecChanged();
   if(!Seq.playing){Seq.startTick=0;await play({countIn:true});toast('Count-in… then play the keys');}else toast('Recording into "'+activePat(l).name+'"');
 }

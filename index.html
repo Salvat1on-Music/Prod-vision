@@ -83,7 +83,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
 .mc{padding:6px 8px!important;margin:0 0 6px!important}
 .mh{display:flex;align-items:center;gap:4px;margin-bottom:4px}
 .mh b{font-size:12px;flex:1;white-space:nowrap}
-.mh select{height:26px;font-size:12px;padding:0 2px;max-width:70px}
+.mmode{min-width:0;width:30px;height:26px;padding:0;font-size:13px}
+.mh select{height:26px;font-size:12px;padding:0 2px;max-width:58px}
 .mrow{padding:4px 0;border-top:1px solid var(--ln)}
 .mrow .mt{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
 .mrow .mt span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -234,6 +235,30 @@ label.ck input{width:20px;height:20px;accent-color:var(--ac)}
  #kbd{height:42px;flex:1}.k span{font-size:10px}.seg i{height:5px}.etabs button,.fb{height:32px}
  .srow{height:54px}
 }
+
+/* ===== synth redesign: black steel + red neon ===== */
+:root{--ch:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);--chs:polygon(5px 0,calc(100% - 5px) 0,100% 5px,100% calc(100% - 5px),calc(100% - 5px) 100%,5px 100%,0 calc(100% - 5px),0 5px)}
+#tab-sound{background:radial-gradient(ellipse 70% 24% at 50% 24%,rgba(255,30,60,.34),transparent 72%),radial-gradient(ellipse 90% 40% at 50% 100%,rgba(120,0,20,.25),transparent 70%),linear-gradient(#0c0407,#050507)}
+#tab-sound .sbody{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 260' preserveAspectRatio='xMidYMin slice'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23555a66'/%3E%3Cstop offset='1' stop-color='%23101216'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)' stroke='%23ff3b57' stroke-opacity='.35' stroke-width='.8'%3E%3Cpolygon points='128,60 150,8 160,70'/%3E%3Cpolygon points='112,110 70,60 135,98'/%3E%3Cpolygon points='60,150 110,120 128,170'/%3E%3Cpolygon points='272,60 252,4 240,70'/%3E%3Cpolygon points='288,110 332,56 266,98'/%3E%3Cpolygon points='340,150 292,118 276,170'/%3E%3Cpolygon points='170,200 200,236 230,200'/%3E%3C/g%3E%3Cg stroke='%23ff2d4a' stroke-opacity='.55' fill='none'%3E%3Cpath d='M200 150 L168 196 L150 232 M200 150 L236 190 L262 226 M150 130 L96 150 L60 190'/%3E%3C/g%3E%3C/svg%3E") center top/100% auto no-repeat}
+#tab-sound .cn .sl2 button,#tab-sound .octrow .b,#tab-sound .sbar>.b,#tab-sound .mm .col button,#tab-sound .stabs,#tab-sound .etabs,#tab-sound .editb{border:1.5px solid transparent!important;background:linear-gradient(#262a31,#0b0d11) padding-box,linear-gradient(135deg,#ff4a5c,#7c1022) border-box!important;clip-path:var(--ch);border-radius:0!important;color:#e9e9ee}
+#tab-sound .cn .sl2 select.ddsel{border:1.5px solid transparent!important;background:linear-gradient(#262a31,#0b0d11) padding-box,linear-gradient(135deg,#ff4a5c,#7c1022) border-box!important;clip-path:var(--ch);border-radius:0!important;color:#fff;letter-spacing:.5px}
+#tab-sound .octrow .b.on,#tab-sound .mm .col button.on,#tab-sound .sbar>.b.on{background:linear-gradient(180deg,#ff3b57,#a3112a) padding-box,linear-gradient(135deg,#ff9aa5,#c01a34) border-box!important;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.6)}
+#tab-sound .stabs{padding:0;overflow:hidden}#tab-sound .stabs button{background:transparent!important;border:0!important}
+#tab-sound .stabs button.act,#tab-sound .etabs button.act{background:linear-gradient(180deg,#ff3b57,#a3112a)!important;color:#fff;text-shadow:0 0 8px rgba(255,255,255,.55)}
+#tab-sound .etabs{padding:0;overflow:hidden}#tab-sound .etabs button{background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:52px;font-size:10px;letter-spacing:.6px}
+#tab-sound .etabs button.act{box-shadow:inset 0 0 12px rgba(255,255,255,.18)}
+#tab-sound .etabs .ei{font-size:16px;line-height:1}
+#tab-sound .etabs button+button{border-left:1px solid rgba(255,59,87,.25)!important}
+#tab-sound .cn .lb{font-size:13px;letter-spacing:3px;color:#d8d8de}
+#tab-sound .cn .vl{font-size:15px;font-weight:700;color:#ff2d4a;text-shadow:0 0 8px rgba(255,45,74,.7)}
+#tab-sound .seg i{border-radius:1px;background:#14090c;border:1px solid #2b1217}
+#tab-sound .seg i.lit{background:linear-gradient(#ff5a6e,#e0102e);border-color:#ff3b57;box-shadow:0 0 7px rgba(255,45,74,.9)}
+#tab-sound .card{background:linear-gradient(160deg,rgba(28,30,36,.92),rgba(8,9,12,.95));border:1.5px solid transparent;clip-path:var(--ch);border-radius:0;background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(255,59,87,.55),inset 0 0 22px rgba(255,59,87,.1)}
+#tab-sound .octl{color:#e9e9ee;letter-spacing:2px}
+#tab-sound .editb{height:auto;min-height:26px;min-width:76px;font-size:12px;letter-spacing:2px;color:#fff;padding:3px 14px}
+#tab-sound .sbar{background:linear-gradient(#14161a,#0a0b0e)}
+.skb{background:#08080b}
+#kbd .k:not(.blk){background:linear-gradient(#20242c,#0b0c10)}
 </style>
 </head>
 <body>
