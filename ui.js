@@ -91,6 +91,7 @@ function addLayerDialog(){
 // ====================== tabs ======================
 function showTab(t){
   UI.tab=t;const l=curLayer();
+  if(t==='song'&&Seq.mode!=='song'){setMode('song');toast('Song mode: all clips play');}
   if(t==='roll'&&l.type==='drums'){t=UI.tab='drums';toast('Drums use the step grid');}
   if(t==='sound'&&l.type==='drums'){t=UI.tab='drums';toast('Pick a synth layer for the sound editor');}
   $$('.tab').forEach(x=>x.classList.toggle('show',x.id==='tab-'+t));
@@ -356,7 +357,7 @@ function drumAdvanced(tr){
   modal('Drum advanced',w);
 }
 // ====================== SOUND (Venom-style synth page) ======================
-const KB={oct:3,held:new Map()};
+const KB={oct:3,held:new Map(),full:false};
 const ENG_KEYS=['wave','sub','metal','noise'],ENG_NAMES=['WAVE','SUB','ADVANCED SYNTHESIS','NOISE'];
 function renderSound(){
   const host=$('#tab-sound'),l=curLayer();
@@ -481,7 +482,7 @@ function modMenu(dst){
   w.append(el('div','cat','Add source'));
   const ch=el('div','chips');
   for(const [id,name] of MOD_SRC){if(mine.some(s=>s.src===id))continue;
-    const b=el('button','b',name);b.onclick=()=>{if(M.slots.length>=12)return toast('12 modulations max');pushHist();M.slots.push({src:id,dst,amt:.5});dirty();closeModal();refresh();modMenu(dst);};ch.append(b);}
+    const b=el('button','b',name);b.onclick=()=>{if(M.slots.length>=12)return toast('12 modulations max');pushHist();M.slots.push({src:id,dst,amt:.5});UI.assign=false;dirty();closeModal();refresh();modMenu(dst);};ch.append(b);}
   w.append(ch);
   const done=el('button','b on','Done');done.style.marginTop='12px';done.onclick=()=>{closeModal();refresh();};w.append(done);
   modal('Modulate · '+MOD_TARGETS[dst],w);
@@ -509,25 +510,50 @@ function modsPage(l,body){
   const shp=(sh,ph)=>{ph=((ph%1)+1)%1;return sh===0?Math.sin(ph*6.2832):sh===1?1-4*Math.abs(ph-.5):sh===2?(ph<.5?1:-1):1-2*ph;};
   const now_=()=>Lit.now(),act=()=>{const n=now_();return A.visV.filter(v=>v.lid===l.id&&n>=v.t0-.02&&(v.rel==null||n<v.rel+Math.max(.3,l.patch.amp.r*1.6)+.05)).slice(-4);};
   const grid=el('div','mgrid'),left=el('div','mcol'),right=el('div','mcol');grid.append(left,right);body.append(grid);
+  modShapes(M);
+  const shapeEd=(h,o)=>{
+    const yT=(y,H)=>H-6-(y-o.y0)/(o.y1-o.y0)*(H-12),xyOf=(p,W,H)=>[6+p[0]*(W-12),yT(p[1],H)];
+    const v=viz(h,(x,W,H)=>{const pts=[];gridBG(x,W,H,[.25,.5,.75],[.5]);for(let k=0;k<=160;k++){const xx=k/160;pts.push([6+xx*(W-12),yT(o.at(xx),H)]);}glowLine(x,pts,o.fill?H-6:0);
+        o.pts().forEach((p,i)=>{const q=xyOf(p,W,H);dot(x,q[0],q[1],i?5:5.5);});},null,o.live);
+    const cv=v.querySelector('canvas');let drag=-1,last={t:0,x:0,y:0};
+    const pos=e=>{const r=cv.getBoundingClientRect();return {px:e.clientX-r.left,py:e.clientY-r.top,W:r.width,H:r.height};};
+    const near=q=>{let b=-1,bd=20;o.pts().forEach((p,i)=>{const c=xyOf(p,q.W,q.H),d=Math.hypot(c[0]-q.px,c[1]-q.py);if(d<bd){bd=d;b=i;}});return b;};
+    const val=q=>({x:clamp((q.px-6)/(q.W-12),0,1),y:clamp(o.y0+(1-(q.py-6)/(q.H-12))*(o.y1-o.y0),o.y0,o.y1)});
+    cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);const q=pos(e),i=near(q),now=performance.now(),pts=o.pts();
+      const dbl=now-last.t<340&&Math.hypot(q.px-last.x,q.py-last.y)<26;last={t:now,x:q.px,y:q.py};drag=-1;
+      if(dbl){last.t=0;
+        if(i>0&&pts.length>2){pushHist();pts.splice(i,1);}
+        else if(i<0&&pts.length<8){pushHist();const vv=val(q);let k=1;while(k<pts.length&&pts[k][0]<vv.x)k++;pts.splice(k,0,[clamp(vv.x,.01,o.maxX),vv.y]);}
+        else{if(i<0)toast('8 points max');return;}
+        o.change();v.paint();return;}
+      drag=i;});
+    cv.addEventListener('pointermove',e=>{if(drag<0)return;const q=pos(e),vv=val(q),pts=o.pts(),p=pts[drag];p[1]=vv.y;
+      if(drag>0){const lo=pts[drag-1][0]+.002,hi=drag<pts.length-1?pts[drag+1][0]-.002:o.maxX;p[0]=clamp(vv.x,lo,Math.max(lo,hi));}
+      o.change();v.paint();});
+    const end=()=>{drag=-1;};cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+    return v;
+  };
   ['lfo1','lfo2','lfo3'].forEach((id,i)=>{
     const L=M[id],card=el('div','card mc'),hd=el('div','mh');
-    const ss=el('select');['Sine','Tri','Square','Saw'].forEach((n,k)=>ss.add(new Option(n,k)));ss.value=L.shape;
+    const ss=el('select');['Sine','Tri','Square','Saw','Custom'].forEach((n,k)=>ss.add(new Option(n,k)));ss.value=L.pre!=null?L.pre:L.shape;
     const rs=el('select');LFO_DIVS.forEach((d,k)=>rs.add(new Option(d[0],k)));rs.value=L.rate;
     hd.append(el('b',null,'LFO '+(i+1)),ss,rs);
-    const v=viz(50,(x,W,H)=>{const cyc=4/LFO_DIVS[L.rate][1],mid=H/2,amp=H/2-7,pts=[];gridBG(x,W,H,[.25,.5,.75],[.5]);
-        for(let k=0;k<=200;k++){const t=k/200;pts.push([t*W,mid-shp(L.shape,t*cyc)*amp]);}glowLine(x,pts);},
-      fx=>{L.rate=clamp(Math.round(fx*(LFO_DIVS.length-1)),0,LFO_DIVS.length-1);rs.value=L.rate;dirty();v.paint();},
-      (x,W,H)=>{const cyc=4/LFO_DIVS[L.rate][1],mid=H/2,amp=H/2-7;for(const vv of act()){const fr=((now_()-vv.t0)*(P.bpm/60)/4)%1;const px=fr*W,py=mid-shp(L.shape,fr*cyc)*amp;
-        x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,4);}});
-    ss.onchange=()=>{L.shape=+ss.value;dirty();v.paint();};rs.onchange=()=>{L.rate=+rs.value;dirty();v.paint();};
+    const v=shapeEd(50,{y0:-1,y1:1,maxX:.995,pts:()=>L.pts,at:x=>lfoAt(L,x),change:()=>{L.pre=4;ss.value=4;dirty();},
+      live:(x,W,H)=>{for(const vv of act()){const fr=(((now_()-vv.t0)*(P.bpm/60))/LFO_DIVS[L.rate][1])%1,px=6+fr*(W-12),py=H-6-(lfoAt(L,fr)+1)/2*(H-12);
+        x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,4);}}});
+    ss.onchange=()=>{const k=+ss.value;if(k<4){const pr=LFO_PRE[k];L.pts=pr.pts.map(p=>p.slice());L.sm=pr.sm;L.shape=k;L.pre=k;dirty();v.paint();}};
+    rs.onchange=()=>{L.rate=+rs.value;dirty();v.paint();};
     lives.push(v);rps.push(v.paint);card.append(hd,v);left.append(card);
   });
-  const E=M.env,ec=el('div','card mc'),eh=el('div','mh');eh.append(el('b',null,'Mod envelope'));
-  const ev=viz(50,(x,W,H)=>{const a=clamp(E.a,.002,4),d=clamp(E.d,.02,4),T=Math.max(.4,(a+d*2)*1.15),pts=[];
-      for(let k=0;k<=160;k++){const t=k/160*T;const g=t<a?t/a:Math.exp(-(t-a)/(d/3));pts.push([6+t/T*(W-12),H-6-g*(H-14)]);}glowLine(x,pts,H-6);
-      x.fillStyle='rgba(255,255,255,.55)';x.font='10px system-ui';x.fillText('A '+Math.round(a*1000)+'ms · D '+Math.round(d*1000)+'ms',6,11);},
-    fx=>{if(fx<.35)E.a=clamp(.002*Math.pow(2000,fx/.35),.002,4);else E.d=clamp(.02*Math.pow(200,(fx-.35)/.65),.02,4);dirty();ev.paint();});
-  ec.append(eh,ev);left.append(ec);rps.push(ev.paint);
+  const E=M.env,ec=el('div','card mc'),eh=el('div','mh');
+  const ls=el('select');[[.1,'100ms'],[.2,'200ms'],[.4,'400ms'],[.8,'800ms'],[1.5,'1.5s'],[3,'3s']].forEach(([vv,n])=>ls.add(new Option(n,vv)));
+  const closest=[.1,.2,.4,.8,1.5,3].reduce((a,b)=>Math.abs(b-E.len)<Math.abs(a-E.len)?b:a);ls.value=closest;E.len=closest===E.len?E.len:E.len;
+  eh.append(el('b',null,'Mod envelope'),ls);
+  const ev=shapeEd(50,{y0:0,y1:1,maxX:1,fill:1,pts:()=>E.pts,at:x=>modEnvAt(E,x*E.len),change:()=>{dirty();},
+    live:(x,W,H)=>{for(const vv of act()){const fr=clamp((now_()-vv.t0)/E.len,0,1),px=6+fr*(W-12),py=H-6-modEnvAt(E,fr*E.len)*(H-12);
+      x.save();x.strokeStyle='rgba(255,255,255,.45)';x.beginPath();x.moveTo(px,0);x.lineTo(px,H);x.stroke();x.restore();dot(x,px,py,4);}}});
+  ls.onchange=()=>{E.len=+ls.value;dirty();ev.paint();};
+  ec.append(eh,ev);left.append(ec);rps.push(ev.paint);lives.push(ev);
   // ---- right: every modulation ----
   const lc=el('div','card mc'),lh=el('div','mh');lh.append(el('b',null,'Modulations'));
   const addb=el('button','b on','＋');addb.style.cssText='min-width:30px;height:28px;padding:0 8px;margin-left:auto';lh.append(addb);lc.append(lh);right.append(lc);
@@ -537,6 +563,7 @@ function modsPage(l,body){
     const ok=el('button','b on','Add');ok.style.marginTop='12px';ok.onclick=()=>{if(M.slots.some(s=>s.src===ss.value&&s.dst===ts.value)){closeModal();return toast('Already assigned');}
       if(M.slots.length>=12){closeModal();return toast('12 modulations max');}pushHist();M.slots.push({src:ss.value,dst:ts.value,amt:.5});dirty();closeModal();fillSBody(l,$('#sbody'));};
     w.append(el('div','cat','Source'),ss,el('div','cat','Target'),ts,ok);modal('New modulation',w);};
+  lc.append(Object.assign(el('div'),{textContent:'Shape LFOs and the envelope: double-tap to add a point (8 max), drag points, double-tap a point to remove it.',style:'color:var(--dim);font-size:11px;line-height:1.4;padding:2px 0 6px'}));
   if(!M.slots.length)lc.append(Object.assign(el('div'),{textContent:'Nothing assigned. Turn on ◎ Assign and tap a circle next to any control, or press ＋.',style:'color:var(--dim);font-size:12px;padding:6px 0;line-height:1.4'}));
   for(const s of M.slots){
     const row=el('div','mrow'),top=el('div','mt');
@@ -698,19 +725,25 @@ function fxPage(l,body){
 function buildKeyboard(l){
   const w=el('div','skb'),row=el('div','kbrow');
   const om=el('button','b','Oct −'),op=el('button','b','Oct +'),lab=el('span','lab');
-  const setLab=()=>{lab.textContent='C'+(KB.oct-1)+' – C'+(KB.oct+1);};
+  const setLab=()=>{lab.textContent='C'+(KB.oct-1)+' – C'+(KB.oct+(KB.full?2:1));};
   om.onclick=()=>{KB.oct=clamp(KB.oct-1,1,7);setLab();layoutKeys();};op.onclick=()=>{KB.oct=clamp(KB.oct+1,1,7);setLab();layoutKeys();};
   const rec=el('button','b rec','● REC');rec.id='btnRec';rec.onclick=()=>toggleRec();
   const qn=toggleBtn('Quantize',()=>Rec.quant,v=>{Rec.quant=!!v;});
-  row.append(om,lab,op,rec,qn);setLab();
+  const fsb=el('button','b fsb','⛶');fsb.title='Full-screen keyboard';
+  const pl=el('button','b plf','▶');pl.title='Play / stop';pl.onclick=()=>$('#btnPlay').click();
+  const setFull=on=>{KB.full=on;setLab();w.classList.toggle('kfull',on);fsb.textContent=on?'✕ Close':'⛶';fsb.classList.toggle('on',on);layoutKeys();
+    try{if(on&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{});else if(!on&&document.fullscreenElement)document.exitFullscreen();}catch(e){}};
+  fsb.onclick=()=>setFull(!KB.full);
+  row.append(om,lab,op,rec,qn,pl,fsb);setLab();
   const kb=el('div');kb.id='kbd';w.append(row,kb);
   function layoutKeys(){
     kb.innerHTML='';const base=KB.oct*12+12,whites=[],blacks=[];
-    for(let i=0;i<=24;i++){const p=base+i;(isBlack(p)?blacks:whites).push(p);}
+    for(let i=0;i<=(KB.full?36:24);i++){const p=base+i;(isBlack(p)?blacks:whites).push(p);}
     const wn=whites.length,ww=100/wn;
     whites.forEach((p,i)=>{const k=el('div','k');k.dataset.p=p;if(p%12===0)k.innerHTML='<span>C'+(p/12-1)+'</span>';k.style.left=(i*ww)+'%';k.style.width=ww+'%';k.style.setProperty('--kc',`hsl(${hueOf(p)},80%,60%)`);kb.append(k);});
     blacks.forEach(p=>{const wi=whites.indexOf(p-1);const k=el('div','k blk');k.dataset.p=p;k.style.left=((wi+1)*ww-ww*.3)+'%';k.style.width=ww*.6+'%';k.style.setProperty('--kc',`hsl(${hueOf(p)},85%,58%)`);kb.append(k);});
   }
+  if(KB.full)w.classList.add('kfull'),fsb.textContent='✕ Close',fsb.classList.add('on');
   layoutKeys();
   const keyAt=(x,y)=>{const e=document.elementFromPoint(x,y);return e&&e.classList&&e.classList.contains('k')?e:null;};
   kb.addEventListener('pointerdown',e=>{const k=keyAt(e.clientX,e.clientY);if(!k)return;kb.setPointerCapture(e.pointerId);kbDown(e.pointerId,k);});
@@ -731,6 +764,8 @@ function kbUp(pid){
 async function toggleRec(){
   const l=curLayer();if(!l||l.type!=='synth')return;
   if(Rec.armed){Rec.armed=false;Rec.finish();return;}
+  const cur=activePat(l);
+  if(cur.notes&&cur.notes.length){pushHist();const np=newPatSynth('Take '+(l.patterns.length+1),cur.bars||4);l.patterns.push(np);l.active=np.id;Seq.dirty=true;dirty();if(typeof refreshPatBars==='function')refreshPatBars();toast('Recording into new pattern "'+np.name+'"');}
   Rec.armed=true;Rec.count=0;uiRecChanged();
   if(!Seq.playing){Seq.startTick=0;await play({countIn:true});toast('Count-in… then play the keys');}else toast('Recording into "'+activePat(l).name+'"');
 }

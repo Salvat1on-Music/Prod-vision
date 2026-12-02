@@ -66,6 +66,21 @@ function waveHarmonics(ti,morph,wm,wa){
 
 // ====================== patch model ======================
 const FT=['lowpass','highpass','bandpass','notch'];
+// ---- shapeable modulation sources (max 8 points) ----
+const LFO_PRE=[{pts:[[0,-1],[.5,1]],sm:1},{pts:[[0,-1],[.5,1]],sm:0},{pts:[[0,1],[.4999,1],[.5,-1],[.9999,-1]],sm:0},{pts:[[0,1],[.999,-1]],sm:0}]; // indexed by old shape: sine, tri, square, saw
+function modShapes(Mo){
+  for(const id of ['lfo1','lfo2','lfo3']){const L=Mo[id];if(!L)continue;if(!L.pts){const pr=LFO_PRE[L.shape]||LFO_PRE[1];L.pts=pr.pts.map(p=>p.slice());L.sm=pr.sm;}}
+  const E=Mo.env;if(E&&!E.pts){const a=Math.max(.002,E.a||.01),d=Math.max(.02,E.d||.4),len=a+d*3;E.len=len;E.pts=[[0,0],[a/len,1],[(a+d)/len,.37],[(a+2*d)/len,.14],[1,.05]];}
+  return Mo;
+}
+function lfoAt(L,ph){
+  ph=((ph%1)+1)%1;const p=L.pts,n=p.length;let i=0;while(i<n-1&&p[i+1][0]<=ph)i++;
+  const x0=p[i][0],y0=p[i][1],x1=i<n-1?p[i+1][0]:1,y1=i<n-1?p[i+1][1]:p[0][1];let t=x1>x0?(ph-x0)/(x1-x0):0;if(L.sm)t=(1-Math.cos(Math.PI*t))/2;return y0+(y1-y0)*t;
+}
+function modEnvAt(E,tt){
+  const u=clamp(tt/Math.max(.02,E.len||.8),0,1),p=E.pts,n=p.length;if(u>=p[n-1][0])return p[n-1][1];let i=0;while(i<n-2&&p[i+1][0]<=u)i++;
+  const x0=p[i][0],x1=p[i+1][0],t=x1>x0?(u-x0)/(x1-x0):0;return p[i][1]+(p[i+1][1]-p[i][1])*t;
+}
 const LFO_DIVS=[['1 bar',4],['1/2',2],['1/4',1],['1/4T',2/3],['1/8',.5],['1/8T',1/3],['1/16',.25],['1/16T',1/6]];
 const DLY_DIVS=[['1/4',1],['1/8',.5],['1/8.',.75],['1/16',.25],['1/4T',2/3]];
 const DEF_PATCH={
@@ -80,7 +95,7 @@ const DEF_PATCH={
  amp:{a:.003,d:.3,s:.8,r:.15},
  glob:{mono:0,gl:.04,oct:0},
  fx:{dist:{on:0,type:4,drive:.4,mix:1},chorus:{on:0,rate:.8,depth:.5,mix:.4},delay:{on:0,div:1,fb:.35,mix:.3},reverb:{on:0,size:1,mix:.25}},
- mod:{lfo1:{shape:0,rate:2},lfo2:{shape:1,rate:4},lfo3:{shape:3,rate:1},env:{a:.01,d:.4},slots:[]}
+ mod:{lfo1:{shape:1,rate:2},lfo2:{shape:1,rate:4},lfo3:{shape:1,rate:1},env:{a:.01,d:.4},slots:[]}
 };
 const mkPatch=over=>mergeInto(deepClone(DEF_PATCH),over||{});
 const FACTORY=[
@@ -327,11 +342,12 @@ function startVoice(layer,pitch,t,vel){
   // ---- modulation matrix: polled every ~33 ms, sources computed from the audio clock ----
   const Mo=p.mod,slots=((Mo&&Mo.slots)||[]).filter(sl=>sl&&sl.amt&&sl.dst&&sl.src);
   if(slots.length){
+    modShapes(Mo);
     const rnd=Math.random()*2-1,bb=P.bpm/60;
     const shp=(sh,ph)=>{ph=((ph%1)+1)%1;return sh===0?Math.sin(ph*6.2832):sh===1?1-4*Math.abs(ph-.5):sh===2?(ph<.5?1:-1):1-2*ph;};
     const srcV=(id,tt)=>{
-      if(id==='lfo1'||id==='lfo2'||id==='lfo3'){const L=Mo[id];return shp(L.shape,tt*bb/LFO_DIVS[L.rate][1]);}
-      if(id==='env'){const ea=Math.max(.002,Mo.env.a),ed=Math.max(.02,Mo.env.d);return tt<ea?tt/ea:Math.exp(-(tt-ea)/(ed/3));}
+      if(id==='lfo1'||id==='lfo2'||id==='lfo3'){const L=Mo[id];return lfoAt(L,tt*bb/LFO_DIVS[L.rate][1]);}
+      if(id==='env')return modEnvAt(Mo.env,tt);
       if(id==='vel')return vel/127;if(id==='key')return clamp((pitch-60)/36,-1,1);return rnd;};
     let lastW='';
     const tick=()=>{

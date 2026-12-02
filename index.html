@@ -32,7 +32,12 @@ input[type=text],input[type=number]{background:var(--p2);border:1px solid var(--
 #btnPlay{width:46px;font-size:16px;background:var(--grad);color:#fff;border-color:transparent;font-weight:700}
 #btnPlay.playing{background:#2a1120;border-color:#ff5d93;color:#ff5d93}
 #btnMode{min-width:56px;font-weight:700;letter-spacing:.5px}
-#bpm{width:58px;text-align:center}
+#bpm{width:76px;flex:none;text-align:center;font-size:16px;font-weight:700;padding:0 4px}
+#btnMetro{min-width:0;width:50px;padding:0 2px;font-size:8.5px;letter-spacing:0;height:34px}
+.skb.kfull{align-items:stretch!important;position:fixed;inset:0;z-index:45;display:flex!important;flex-direction:column;gap:10px;background:#07080c;padding:max(env(safe-area-inset-top),10px) max(env(safe-area-inset-right),30px) max(env(safe-area-inset-bottom),16px) max(env(safe-area-inset-left),30px)}
+.skb.kfull .kbrow{flex:none;margin:0}.skb.kfull .kbrow .lab{display:inline}
+.skb.kfull #kbd{height:auto!important;flex:1;min-height:0}.skb.kfull #kbd .k span{font-size:14px}
+.fsb{font-weight:700}
 .bl{font-size:11px;color:var(--dim);margin-left:-2px;flex:none}
 #layers{display:flex;gap:6px;padding:6px 8px;overflow-x:auto;background:var(--bg);flex:none;border-bottom:1px solid var(--ln)}
 .chip{flex:none;height:30px;padding:0 4px 0 12px;border-radius:15px;border:1.5px solid var(--c);background:var(--p1);color:var(--tx);display:flex;align-items:center;gap:6px;cursor:pointer}
@@ -238,8 +243,8 @@ label.ck input{width:20px;height:20px;accent-color:var(--ac)}
   <button class="b" id="btnPlay">&#9654;</button>
   <button class="b" id="btnMode" title="PAT = loop the patterns you're editing, SONG = play the Song timeline">PAT</button>
   <input id="bpm" type="number" inputmode="numeric" min="40" max="240" value="120"><span class="bl">BPM</span>
+  <button class="b" id="btnMetro" title="Metronome">Metronome</button>
   <select id="bars" title="Song length"></select>
-  <button class="b" id="btnMetro">Click</button>
   <button class="b" id="btnUndo">&#8630;</button>
   <button class="b" id="btnRedo">&#8631;</button>
  </header>
